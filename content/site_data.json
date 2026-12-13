@@ -296,20 +296,6 @@
     ],
     "dmvLaunch": {
       "intro": "Choose your state for local rules, exam steps and official sources. Some states have scored practice; others have a study guide and a short exercise. The nationwide picture quiz is available separately.",
-      "stats": [
-        {
-          "value": "2",
-          "label": "road-sign hubs"
-        },
-        {
-          "value": "13",
-          "label": "state sign paths"
-        },
-        {
-          "value": "40",
-          "label": "picture questions"
-        }
-      ],
       "states": [
         {
           "label": "California",
@@ -428,18 +414,18 @@
       "modes": [
         {
           "label": "Mode 1",
-          "title": "Quick Practice",
-          "text": "Short focused rounds for fast study sessions."
+          "title": "Quick picture quiz",
+          "text": "Start with 10 questions and review missed signs."
         },
         {
           "label": "Mode 2",
-          "title": "Road Signs Image Test",
-          "text": "Universal sign practice plus state-specific SVG sign prompts."
+          "title": "State self-checks",
+          "text": "Explain each rule or sign, then open the answer to check your reasoning."
         },
         {
           "label": "Mode 3",
-          "title": "Full Mock Exam",
-          "text": "Longer mixed review with pass threshold and weak-area feedback."
+          "title": "Full road sign quiz",
+          "text": "Use the 40-picture round to find weak sign categories."
         }
       ]
     }
@@ -520,9 +506,9 @@
         },
         {
           "label": "Florida",
-          "title": "Florida regulatory signs",
-          "text": "Drill Florida regulatory, direction, speed, crossing, and wrong-way signs by visual weak area.",
-          "href": "florida-dmv-road-signs-practice.html"
+          "title": "Florida sign self-check",
+          "text": "Review stopping points, arrival order and speed in bad weather.",
+          "href": "florida-dmv-road-signs-practice.html#sign-check"
         },
         {
           "label": "Florida",
@@ -545,7 +531,7 @@
       ],
       "sections": [
         {
-          "heading": "Permit practice tests",
+          "heading": "Permit study tools and state guides",
           "links": [
             "dmv-test-day-checklist",
             "dmv-permit-test-question-of-the-day",
@@ -5205,7 +5191,7 @@
           {
             "id": "mock-score",
             "label": "Check knowledge-test practice, if needed",
-            "text": "If your visit includes a knowledge test, review the official exam topics and use a full mixed round where available. If only sign practice is available, review the other topics in your state handbook instead of counting a signs score as a full pass."
+            "text": "If your visit includes a knowledge test, check the official exam topics and review rules in your state handbook. A road sign score alone cannot tell you whether you are ready."
           },
           {
             "id": "road-signs",
@@ -5490,7 +5476,7 @@
           {
             "label": "Step 3",
             "value": "Practice proof",
-            "note": "Use a mock round and saved mistakes to find repeated weak areas."
+            "note": "Review saved mistakes and explain the rule behind each one."
           },
           {
             "label": "Step 4",
@@ -6738,7 +6724,7 @@
         },
         {
           "heading": "Studying Florida road signs?",
-          "text": "If you are preparing for Florida, use this page as a broad sign warm-up, then move into the Florida regulatory traffic signs page for Do Not Enter, Wrong Way, One Way, speed, no-passing, school, pedestrian, and FDOT/FLHSMV source links."
+          "text": "After this quiz, use the Florida guide to check stopping points, arrival order and speed in bad weather."
         },
         {
           "heading": "Practice by what you remember",
@@ -6773,9 +6759,9 @@
             },
             {
               "label": "New York signs",
-              "title": "Use New York's four-sign checkpoint",
-              "text": "New York has a separate road-sign requirement within the permit test. Use the four-sign checkpoint, then continue with the full New York image round and official DMV source links.",
-              "href": "new-york-dmv-road-signs-practice.html",
+              "title": "Review New York signs",
+              "text": "Practice decisions in the New York guide. Its sign self-check is unscored and separate from the official exam.",
+              "href": "new-york-dmv-road-signs-practice.html#sign-check",
               "cta": "New York signs"
             }
           ]
@@ -6808,7 +6794,7 @@
         },
         {
           "q": "Where should I practice Florida regulatory traffic signs?",
-          "a": "Start with the Florida regulatory traffic signs page if you are studying for Florida. It keeps the same image-practice format but adds Florida-specific sign trouble spots, FDOT regulatory sign context, and FLHSMV source links."
+          "a": "Use the national regulatory quiz for scored practice. For Florida scenarios and the official handbook, open the Florida guide."
         },
         {
           "q": "Should I study road sign flashcards before this practice test?",
@@ -7083,8 +7069,8 @@
           "text": "A regulatory sign gives a rule or restriction. A warning sign alerts you to a condition ahead. If the answer choice asks what you must do, what you may not do, or which direction is allowed, treat it as a regulatory-sign question first."
         },
         {
-          "heading": "Florida regulatory traffic signs path",
-          "text": "For a Florida permit, use the linked Florida practice after this sign-only round. Check its FLHSMV handbook and FDOT sign references for the local context; this national quiz does not establish that you meet Florida's knowledge-test requirements."
+          "heading": "Florida sign self-check",
+          "text": "Use the Florida guide to apply the signs in local scenarios and check the FLHSMV handbook."
         },
         {
           "heading": "Small regulatory signs learners often miss",
@@ -7125,9 +7111,9 @@
           "items": [
             {
               "label": "Florida",
-              "title": "Open the Florida regulatory signs path",
-              "text": "Practice the signs that are easiest to confuse under Florida permit-test pressure: Do Not Enter, Wrong Way, One Way, no turn, keep right, speed, no passing, school crossing, and pedestrian crossing.",
-              "href": "florida-dmv-road-signs-practice.html",
+              "title": "Open the Florida sign self-check",
+              "text": "Decide who goes first, where to stop and when to slow down.",
+              "href": "florida-dmv-road-signs-practice.html#sign-check",
               "cta": "Open Florida signs"
             },
             {
@@ -7166,7 +7152,7 @@
         },
         {
           "q": "Where should Florida learners practice regulatory traffic signs?",
-          "a": "Florida learners should use the Florida regulatory traffic signs page after this core quiz. It keeps the focus on driver action while adding Florida-specific sign trouble spots and official FDOT/FLHSMV source links."
+          "a": "Use this quiz to practice regulatory signs. Then explain your decisions in the Florida sign self-check and verify them in the FLHSMV handbook."
         },
         {
           "q": "Why do some regulatory sign questions feel harder than Stop or Yield?",
@@ -9392,7 +9378,7 @@
           "height": 164
         },
         "imageLabel": "A: a wide barricade with stripes descending from upper left to lower right. B: an upright panel with stripes descending from upper right to lower left.",
-        "caption": "Two original drawings of temporary traffic-control devices. Read the stripe direction from the driver's view. These cases do not count toward the 20-question sign score.",
+        "caption": "Two original drawings of temporary traffic-control devices. Read the stripe direction from the driver's view.",
         "scenarios": [
           {
             "question": "A wide barricade like A blocks part of your lane. You can see an open lane on the right. Which side does A direct you toward?",
@@ -11147,8 +11133,8 @@
           "href": "#florida-read-test-questions"
         },
         {
-          "label": "Practice Florida",
-          "href": "florida-dmv-permit-practice-test.html"
+          "label": "Review Florida rules",
+          "href": "florida-dmv-road-signs-practice.html#practice"
         },
         {
           "label": "Florida documents",
@@ -11274,9 +11260,9 @@
             {
               "label": "I am not sure what to study",
               "title": "Start with traffic controls and signs",
-              "text": "Class E prep should prioritize road signs, traffic controls, right of way, safe driving practices, speed, and lane decisions before random mixed retakes.",
-              "href": "florida-dmv-road-signs-practice.html",
-              "cta": "Florida signs drill"
+              "text": "Use the Florida self-check to review stopping and speed decisions.",
+              "href": "florida-dmv-road-signs-practice.html#sign-check",
+              "cta": "Florida sign self-check"
             },
             {
               "label": "I want to test online",
@@ -11318,7 +11304,7 @@
       "checklist": [
         "Separate course completion from the Class E Knowledge Exam result.",
         "Use the official FLHSMV exam page for current exam details and testing path.",
-        "Practice road signs and traffic controls before attempting a full mock exam.",
+        "Practice road signs and traffic controls before reviewing the official exam topics.",
         "If you test online, confirm provider instructions, Parent Proctoring Form, and how the result is submitted.",
         "After passing, check identity, SSN, address, age or consent, appointment, fees, and issuance steps.",
         "If you used a third-party administrator, leave room for FLHSMV's random re-test rule before issuance.",
@@ -11407,12 +11393,12 @@
           "href": "florida-class-e-knowledge-exam-tlsae.html#florida-course-path"
         },
         {
-          "label": "Permit practice",
-          "href": "florida-dmv-permit-practice-test.html"
+          "label": "Florida rules",
+          "href": "florida-dmv-road-signs-practice.html#practice"
         },
         {
           "label": "Florida signs",
-          "href": "florida-dmv-road-signs-practice.html"
+          "href": "florida-dmv-road-signs-practice.html#sign-check"
         },
         {
           "label": "FLHSMV What to Bring",
@@ -12959,7 +12945,7 @@
           "height": 288
         },
         "imageLabel": "Both drawings show a stopped bus with red lights and an extended stop arm, plus arrows for traffic behind the bus and for opposing traffic. Road A has painted center lines only. Road B has a concrete median.",
-        "caption": "Compare these two original road diagrams. The bus is stopped with red lights flashing and its stop arm out in both. These cases are separate from the 20-question sign score.",
+        "caption": "Compare these two original road diagrams. The bus is stopped with red lights flashing and its stop arm out in both.",
         "scenarios": [
           {
             "question": "On road A, you are approaching the bus from the opposite direction. Does the double yellow line mean you can keep going?",
@@ -13858,7 +13844,7 @@
           "height": 294
         },
         "imageLabel": "In both overhead drawings you are driving in the right lane toward a car stopped on the right shoulder with its flashers on. In A the left lane is clear. In B another driver is alongside you in the left lane.",
-        "caption": "Same stopped car, two different traffic conditions. These cases are separate from the 20-question sign score.",
+        "caption": "Same stopped car, two different traffic conditions.",
         "scenarios": [
           {
             "question": "In A, the left lane is clear and changing lanes is legal and safe. Does it matter that the flashing lights are on an ordinary car rather than on a police car or tow truck?",
@@ -13884,8 +13870,8 @@
           }
         ],
         "comparisonLink": {
-          "label": "Try the same blocked-lane case in Florida",
-          "href": "florida-dmv-permit-practice-test.html#florida-move-over"
+          "label": "Review Florida rules for disabled vehicles",
+          "href": "florida-dmv-road-signs-practice.html#official-details"
         }
       },
       "mixedPractice": {

@@ -77,7 +77,7 @@ for slug, guide in STATE_GUIDES.items():
         f"Study {guide['state']} permit-test facts and local driving rules, then practice with original scenarios "
         "and illustrated road signs."
     )
-    tool["lastUpdated"] = "November 24, 2026"
+    tool["lastUpdated"] = "December 13, 2026"
 HUBS = [hub for hub in DATA.get("hubs", []) if hub["slug"] not in ARCHIVED_SLUGS]
 DMV_REQUIREMENTS_SLUG = "dmv-permit-test-requirements-by-state"
 DMV_REQUIREMENTS_PAGE = {
@@ -104,7 +104,7 @@ ROAD_SIGN_SHAPES_PAGE = {
     "category": "DMV",
     "title": "Road Sign Shapes and Colors: DMV Meaning Finder",
     "description": "Search road sign shapes and colors by meaning, action, and category, including yellow warning signs, red regulatory signs, brown guide signs, and DMV examples.",
-    "lastUpdated": "November 24, 2026",
+    "lastUpdated": "December 13, 2026",
 }
 TOOL_BY_SLUG[ROAD_SIGN_SHAPES_SLUG] = ROAD_SIGN_SHAPES_PAGE
 ROAD_SIGN_FLASHCARDS_SLUG = "dmv-road-sign-flashcards"
@@ -125,7 +125,7 @@ ROAD_SIGN_CHEAT_SHEET_PAGE = {
     "category": "DMV",
     "title": "Free DMV Road Signs Cheat Sheet: Printable Signs and Meanings",
     "description": "Print a free DMV road signs cheat sheet with 31 original sign pictures, plain-English meanings, shape and color cues, and links to a no-signup practice test.",
-    "lastUpdated": "November 24, 2026",
+    "lastUpdated": "December 13, 2026",
 }
 TOOL_BY_SLUG[ROAD_SIGN_CHEAT_SHEET_SLUG] = ROAD_SIGN_CHEAT_SHEET_PAGE
 DMV_STUDY_PLAN_SLUG = "dmv-permit-test-study-plan"
@@ -142,7 +142,7 @@ DMV_DAILY_PAGE = {
     "slug": DMV_DAILY_SLUG,
     "category": "DMV",
     "title": "DMV Permit Test Question of the Day",
-    "description": "Answer a free daily DMV permit test question with state filters, instant explanation, road-sign images, and links to full practice tools.",
+    "description": "Answer a free daily DMV permit test question with state filters, instant explanation, road-sign images, and links to picture drills and official sources.",
     "lastUpdated": "November 24, 2026",
 }
 TOOL_BY_SLUG[DMV_DAILY_SLUG] = DMV_DAILY_PAGE
@@ -324,7 +324,10 @@ def render_contrast_practice_links(return_page):
         query = urlencode({"concept": lesson["id"], "return": return_page})
         label = lesson["title"].split(":", 1)[0]
         links.append(f'<li><a href="road-sign-learning-loop.html?{esc(query)}">{esc(label)}</a></li>')
-    curves_href = "#curve-warning-check" if return_page == f"{ROAD_SIGN_CHEAT_SHEET_SLUG}.html" else f"{ROAD_SIGN_CHEAT_SHEET_SLUG}.html#curve-warning-check"
+    sheet = "" if return_page == f"{ROAD_SIGN_CHEAT_SHEET_SLUG}.html" else f"{ROAD_SIGN_CHEAT_SHEET_SLUG}.html"
+    links.append(f'<li><a href="{sheet}#advance-control">Stop Ahead, Signal Ahead or STOP?</a></li>')
+    links.append(f'<li><a href="{sheet}#traction-check">Slippery When Wet or Winding Road?</a></li>')
+    curves_href = sheet + "#curve-warning-check"
     return f'''<section class="content-section" aria-labelledby="contrast-practice-heading">
   <h2 id="contrast-practice-heading">Compare signs that look alike</h2>
   <p>Choose the signs you mix up and check how each picture changes the driver's decision.</p>
@@ -340,6 +343,88 @@ def render_contrast_practice_links(return_page):
 def render_picture_review_return():
     return ('<p data-picture-review-return hidden><a class="info-card-link" '
             'href="road-signs-practice-test.html#practice">Retry saved questions in this round</a></p>')
+
+
+# Use the same destinations on the reference cards and in saved-question review.
+SIGN_LESSONS = {
+    sign: (page + ".html#" + anchor, label)
+    for signs, page, anchor, label in [
+        (("stop-ahead", "signal-ahead"), ROAD_SIGN_CHEAT_SHEET_SLUG, "advance-control", "Where do you stop?"),
+        (("slippery",), ROAD_SIGN_CHEAT_SHEET_SLUG, "traction-check", "Skid marks or bends?"),
+        (("curve", "winding-road"), ROAD_SIGN_CHEAT_SHEET_SLUG, "curve-warning-check", "Trace the bends"),
+        (("stop", "yield"), ROAD_SIGN_LEARNING_LOOP_SLUG, "lesson-stop-yield", "When is a stop required?"),
+        (("do-not-enter", "wrong-way"), ROAD_SIGN_LEARNING_LOOP_SLUG, "lesson-do-not-enter-wrong-way", "Before or after entry?"),
+        (("merge", "lane-ends"), ROAD_SIGN_LEARNING_LOOP_SLUG, "lesson-merge-lane-ends", "Which lane continues?"),
+        (("speed-limit",), ROAD_SIGN_LEARNING_LOOP_SLUG, "speed-sign-comparison", "Limit or advice?"),
+        (("keep-right", "one-way"), ROAD_SIGN_LEARNING_LOOP_SLUG, "direction-sign-comparison", "Read the arrow"),
+        (("deer-crossing",), ROAD_SIGN_LEARNING_LOOP_SLUG, "deer-warning-decisions", "After the first deer"),
+        (("school-crossing", "pedestrian-crossing"), ROAD_SIGN_SHAPES_SLUG, "crossing-shape-check", "Compare crossings"),
+        (("side-road", "crossroad", "t-intersection"), ROAD_SIGN_SHAPES_SLUG, "intersection-warning-check", "Trace the junction"),
+        (("railroad",), ROAD_SIGN_SHAPES_SLUG, "railroad-crossing-check", "Ahead or at the tracks?"),
+        (("no-passing",), ROAD_SIGN_SHAPES_SLUG, "passing-sign-check", "Rectangle or pennant?"),
+        (("divided-highway",), ROAD_SIGN_SHAPES_SLUG, "divided-highway-check", "Where is the median?"),
+        (("roundabout",), ROAD_SIGN_PICTURE_SLUG, "roundabout-entry-case", "Who enters first?"),
+    ]
+    for sign in signs
+}
+
+
+def render_decision_checks():
+    manual = "https://www.pa.gov/agencies/dmv/driver-services/pennsylvania-drivers-manual/online-drivers-manual/"
+    def check(anchor, title, images, cue, prompt, choices, change, response, source, section):
+        pictures = "".join(
+            f'<div>{render_road_sign_image(key, label + ". " + ROAD_SIGN_RECALL_CUES[key].rstrip("."), lazy=False)}<b>{label}</b></div>'
+            for label, key in zip("ABC", images)
+        )
+        options = "".join(
+            f'<details name="{anchor}-choice"><summary>{esc(choice)}</summary>'
+            f'<p><strong>{"Correct." if correct else "Try again."}</strong> {esc(why)}</p></details>'
+            for choice, correct, why in choices
+        )
+        return f"""<section class="content-section shape-crossing-drill decision-check" id="{anchor}" aria-labelledby="{anchor}-title">
+  <h2 id="{anchor}-title">{esc(title)}</h2>
+  <div class="contrast-lesson-grid">
+    <figure class="contrast-scene">
+      <div class="contrast-sign-trio">{pictures}</div>
+      <figcaption>{esc(cue)}</figcaption>
+    </figure>
+    <div>
+      <h3>{esc(prompt)}</h3>
+      <div class="decision-options">{options}</div>
+      <details class="contrast-transfer"><summary>{esc(change)}</summary><p>{esc(response)}</p></details>
+      {render_picture_review_return()}
+      <p class="contrast-source">PennDOT · <a href="{manual}signs">Road signs</a> · <a href="{manual}{source}">{esc(section)}</a></p>
+    </div>
+  </div>
+</section>"""
+
+    return check(
+        "advance-control", "Which sign tells you where to stop?",
+        ("stop-ahead", "signal-ahead", "stop"),
+        "Look at the outer shape first. A red symbol can be part of a yellow warning.",
+        "You pass A before a hill. Beyond it, C stands beside a stop line. The road is empty. Choose your move.",
+        [
+            ("Stop at A, then roll past C.", False, "The arrow above the octagon warns of a stop farther ahead. An early stop cannot replace the stop at the intersection."),
+            ("Slow at A and stop before the line at C.", True, "The hill can hide a queue. Approach ready to stop sooner for traffic, then make your own full stop at the line and yield before entering."),
+            ("Wait until C is visible to start slowing.", False, "The sign may come into view too late to stop safely. The warning gives you time to slow before you can see the line."),
+        ],
+        "Now B replaces A. Beyond the hill the light is green, but cars are still stopped. Can you keep going?",
+        "Slow and stop behind the queue. The three painted lights warn of a signal without telling you its current color. Even a live green light cannot clear the cars in your path.",
+        "signals", "Traffic signals",
+    ) + check(
+        "traction-check", "Do the lines show the road or the tires?",
+        ("winding-road", "slippery", "curve"),
+        "Start at the ends of the lines. Look for an arrowhead or a pair of tracks behind a car.",
+        "Rain starts on a straight bridge. Which sign warns of reduced grip here?",
+        [
+            ("A · The line bends several times.", False, "One arrow traces a series of curves. Its bends describe the road layout. Look for the picture that explains a loss of grip even on a straight road."),
+            ("C · The arrow turns sharply to one side.", False, "The single bend warns of a curve. The arrow shows where the road goes, without telling you whether the tires may slide."),
+            ("B · Two trails follow the car.", True, "The trails show tires slipping. Reduce speed, leave more space and avoid sudden braking or acceleration on the wet surface."),
+        ],
+        "You see A just beyond the bridge. If the road dries out, can you ignore A?",
+        "The pavement may have dried, but the curves remain. Slow before the first bend and look through it for the next one. With C alone, the picture describes just one bend.",
+        "everyday-driving-skills/negotiating-curves", "Negotiating curves",
+    )
 
 
 def render_curve_warning_check():
@@ -494,6 +579,13 @@ def render_contrast_lessons():
   <p><a hidden data-loop-start="{esc(lesson["id"])}" href="?{esc(urlencode({"concept": lesson["id"]}))}#learning-loop">Practice this distinction</a></p>
 </article>''')
     return (
+        '<noscript><nav class="lesson-index" aria-label="Illustrated comparisons">'
+        '<a href="#lesson-stop-yield">Stop and Yield</a>'
+        '<a href="#lesson-do-not-enter-wrong-way">Do Not Enter and Wrong Way</a>'
+        '<a href="#lesson-merge-lane-ends">Merge and Lane Ends</a>'
+        '<a href="#speed-sign-comparison">Speed limits and advisory speeds</a>'
+        '<a href="#direction-sign-comparison">One Way and Keep Right</a>'
+        '<a href="#deer-warning-decisions">Deer Crossing</a></nav></noscript>'
         '<section class="contrast-lessons" aria-labelledby="contrast-lessons-title"><h2 id="contrast-lessons-title">Three distinctions, with the reason behind the action</h2>'
         + "".join(lessons) + "</section>" + render_speed_sign_comparison()
         + render_direction_sign_comparison() + render_deer_warning_decisions() + render_material_review()
@@ -1500,64 +1592,72 @@ def road_sign_flashcard_records():
     return records
 
 
+def daily_destination(state, bank, question):
+    # Daily prompts can outlive a quiz. Only offer filters in a live picture round.
+    image = question.get("image") or ("stop" if bank == "california" else "")
+    if image:
+        regulatory = image in {"yield", "do-not-enter", "wrong-way", "no-right-turn", "no-u-turn"}
+        slug = "regulatory-traffic-signs-practice-test" if regulatory else "road-signs-practice-test"
+        mode_id = "regulatory-signs-core" if regulatory else "road-signs-core"
+        mode = next(m for m in TOOL_BY_SLUG[slug]["quizModes"] if m["id"] == mode_id)
+        match = next(q for q in quiz_questions(mode["quiz"], mode) if q.get("image") == image)
+        params = {"mode": mode_id, "focus": match["category"]}
+        if state != "all":
+            params["state"] = state
+        return f"{slug}.html?{urlencode(params)}#practice", f'Practice {match["category"].lower()} in the national quiz'
+    if bank in {"illinois", "pennsylvania"}:
+        return f"{DMV_SCORE_SLUG}.html?state={state}#score-calculator", f"Check the {state.title()} passing score"
+    if bank == "newyork":
+        return ("https://dmv.ny.gov/new-york-state-drivers-manual-and-practice-tests/chapter-4-traffic-control",
+                "Check signals in the New York manual")
+    if bank == "florida":
+        return "florida-class-e-knowledge-exam-tlsae.html", "Review the Florida Class E steps"
+    if bank == "newjersey":
+        return "https://www.nj.gov/mvc/license/knowledgetest.htm", "Review the MVC testing steps"
+    source = question["source"]
+    return source["url"], source["label"]
+
+
 def dmv_daily_question_records():
     plan = [
-        ("all", "National mix", "roadSignsCore", 0, "road-signs-practice-test.html#practice"),
-        ("all", "National mix", "regulatorySignsCore", 1, "regulatory-traffic-signs-practice-test.html#practice"),
-        ("california", "California", "california", 0, "california-dmv-permit-practice-test.html#practice"),
-        ("california", "California", "californiaSigns", 2, "california-dmv-road-signs-practice.html#practice"),
-        ("new-york", "New York", "newyork", 0, "new-york-dmv-permit-practice-test.html#practice"),
-        ("new-york", "New York", "newyorkSigns", 3, "new-york-dmv-road-signs-practice.html#practice"),
-        ("texas", "Texas", "texasDailyRules", 0, "https://www.dps.texas.gov/section/driver-license/texas-learners-license-teen"),
-        ("texas", "Texas", "texasSigns", 4, "texas-dmv-road-signs-practice.html#practice"),
-        ("florida", "Florida", "florida", 1, "florida-class-e-knowledge-exam-tlsae.html"),
-        ("florida", "Florida", "floridaSigns", 5, "florida-dmv-road-signs-practice.html#practice"),
-        ("illinois", "Illinois", "illinois", 1, "dmv-permit-test-passing-score-calculator.html?state=illinois#score-calculator"),
-        ("illinois", "Illinois", "illinoisSigns", 6, "illinois-dmv-road-signs-practice.html#practice"),
-        ("pennsylvania", "Pennsylvania", "pennsylvania", 1, "dmv-permit-test-passing-score-calculator.html?state=pennsylvania#score-calculator"),
-        ("pennsylvania", "Pennsylvania", "pennsylvaniaSigns", 7, "pennsylvania-dmv-road-signs-practice.html#practice"),
-        ("new-jersey", "New Jersey", "newjersey", 1, "https://www.nj.gov/mvc/license/knowledgetest.htm"),
-        ("new-jersey", "New Jersey", "newjerseySigns", 8, "new-jersey-mvc-road-signs-practice.html#practice"),
-        ("all", "National mix", "roadSignsCore", 9, "road-signs-practice-test.html#practice"),
-        ("all", "National mix", "regulatorySignsCore", 4, "regulatory-traffic-signs-practice-test.html#practice"),
+        ("all", "National mix", "roadSignsCore", 0),
+        ("all", "National mix", "regulatorySignsCore", 1),
+        ("california", "California", "california", 0),
+        ("california", "California", "californiaSigns", 2),
+        ("new-york", "New York", "newyork", 0),
+        ("new-york", "New York", "newyorkSigns", 3),
+        ("texas", "Texas", "texasDailyRules", 0),
+        ("texas", "Texas", "texasSigns", 4),
+        ("florida", "Florida", "florida", 1),
+        ("florida", "Florida", "floridaSigns", 5),
+        ("illinois", "Illinois", "illinois", 1),
+        ("illinois", "Illinois", "illinoisSigns", 6),
+        ("pennsylvania", "Pennsylvania", "pennsylvania", 1),
+        ("pennsylvania", "Pennsylvania", "pennsylvaniaSigns", 7),
+        ("new-jersey", "New Jersey", "newjersey", 1),
+        ("new-jersey", "New Jersey", "newjerseySigns", 8),
+        ("all", "National mix", "roadSignsCore", 9),
+        ("all", "National mix", "regulatorySignsCore", 4),
     ]
-    sourced_sets = [
-        ("florida", "Florida", "floridaMock", "florida-dmv"),
-        ("pennsylvania", "Pennsylvania", "pennsylvaniaMock", "pennsylvania-dmv"),
-        ("new-jersey", "New Jersey", "newjerseyMock", "new-jersey-mvc"),
-    ]
-    for state, label, bank, prefix in sourced_sets:
+    for state, label, bank in [
+        ("florida", "Florida", "floridaMock"),
+        ("pennsylvania", "Pennsylvania", "pennsylvaniaMock"),
+        ("new-jersey", "New Jersey", "newjerseyMock"),
+    ]:
         plan.extend(
-            (state, label, bank, index, f"{prefix}-permit-practice-test.html#practice")
+            (state, label, bank, index)
             for index, question in enumerate(DATA["quizzes"][bank])
-            # Daily cards only render the prompt, not an extra scenario condition.
             if question.get("source") and not question.get("condition")
         )
     plan.extend(
-        ("texas", "Texas", "texasDailyRules", index, "https://www.dps.texas.gov/InternetForms/Forms/DL-7.pdf")
+        ("texas", "Texas", "texasDailyRules", index)
         for index in range(1, len(DATA["quizzes"]["texasDailyRules"]))
     )
-    other_labels = {
-        "texasDailyRules": "Open the Texas driving guide",
-        "illinois": "Check the Illinois passing score",
-        "florida": "Review the Florida Class E steps",
-        "pennsylvania": "Check the Pennsylvania passing score",
-        "newjersey": "Review the MVC testing steps",
-    }
     records = []
-    for index, (state_value, state_label, quiz_key, question_index, practice) in enumerate(plan):
-        questions = DATA["quizzes"].get(quiz_key, [])
-        if not questions:
-            continue
-        question = questions[question_index]
+    for index, (state_value, state_label, quiz_key, question_index) in enumerate(plan):
+        question = DATA["quizzes"][quiz_key][question_index]
         category = question.get("category", "Permit basics")
-        if practice.endswith("#practice"):
-            params = {"focus": category}
-            if quiz_key.endswith("Mock"):
-                params["mode"] = "mock"
-            elif quiz_key in ("california", "newyork"):
-                params["mode"] = "quick"
-            practice = f'{practice.removesuffix("#practice")}?{urlencode(params)}#practice'
+        practice, label = daily_destination(state_value, quiz_key, question)
         image = question.get("image", "")
         records.append({
             "id": f"daily-{index + 1}",
@@ -1565,7 +1665,7 @@ def dmv_daily_question_records():
             "stateLabel": state_label,
             "quiz": quiz_key,
             "practice": resolve_internal_href(practice),
-            "practiceLabel": other_labels.get(quiz_key, "Practice this topic"),
+            "practiceLabel": label,
             "category": category,
             "q": question.get("q", "Practice question"),
             "choices": question.get("choices", []),
@@ -1717,7 +1817,6 @@ def dmv_workbench_routes():
             "state": fact.get("value", label.lower().replace(" ", "-")),
             "practice-url": href,
             "practice-label": "Permit practice",
-            "mixed-practice-url": "",
             "sign-url": "road-signs-practice-test.html",
             "state-sign-url": "road-signs-practice-test.html",
             "sign-label": "Picture quiz",
@@ -1733,8 +1832,17 @@ def dmv_workbench_routes():
     return routes
 
 
+def core_picture_count():
+    mode = next(m for m in TOOL_BY_SLUG[ROAD_SIGN_PICTURE_SLUG]["quizModes"] if m["id"] == "road-signs-core")
+    return len(quiz_questions(mode["quiz"], mode))
+
+
+def render_dmv_stats():
+    stats = [(2, "road-sign hubs"), (len(STATE_GUIDES), "state guides"), (core_picture_count(), "picture questions")]
+    return "".join(f'<div><strong>{count}</strong><span>{label}</span></div>' for count, label in stats)
+
+
 def render_home_practice_panel():
-    launch = DATA["home"].get("dmvLaunch", {})
     routes = dmv_workbench_routes()
     if not routes:
         return ""
@@ -1743,16 +1851,13 @@ def render_home_practice_panel():
     for route in routes:
         attributes = " ".join(
             f'data-{key}="{esc(value)}"' for key, value in route.items()
-            if key not in {"label", "mixed-practice-url", "score-available", "state-sign-url"}
+            if key not in {"label", "score-available", "state-sign-url"}
         )
         label = esc(route["label"])
         selected = " selected" if route == default_state else ""
         state_options.append(f'<option value="{label}" {attributes}{selected}>{label}</option>')
     state_options = "".join(state_options)
-    stats = "".join(
-        f'<div><strong>{esc(item["value"])}</strong><span>{esc(item["label"])}</span></div>'
-        for item in launch.get("stats", [])[:3]
-    )
+    stats = render_dmv_stats()
     return f"""<aside class="practice-workbench" data-practice-workbench aria-label="DMV practice workspace">
   <div class="workbench-head">
     <div>
@@ -1787,7 +1892,7 @@ def render_home_practice_panel():
     <a href="regulatory-traffic-signs-practice-test.html"><span>Regulatory</span><strong>16 rule signs</strong></a>
     <a href="road-sign-shapes-and-colors-finder.html"><span>Shapes</span><strong>Colors and meanings</strong></a>
     <a href="dmv-permit-test-requirements-by-state.html"><span>Requirements</span><strong>Format and pass rule</strong></a>
-    <a href="florida-dmv-road-signs-practice.html"><span>Florida</span><strong>Regulatory signs</strong></a>
+    <a href="florida-dmv-road-signs-practice.html#sign-check"><span>Florida</span><strong>Sign self-check</strong></a>
     <a href="florida-class-e-knowledge-exam-tlsae.html"><span>Florida</span><strong>Class E map</strong></a>
     <a href="florida-dmv-permit-documents-checklist.html"><span>Florida</span><strong>Permit docs</strong></a>
     <a href="dmv-test-day-checklist.html"><span>Checklist</span><strong>Final ready path</strong></a>
@@ -1805,20 +1910,22 @@ def render_home_practice_panel():
 
 
 def render_home_road_sign_panel():
+    signs = STATE_GUIDES["florida-dmv-road-signs-practice"]["signPractice"]
+    sign_count = sum(len(pair["cases"]) for pair in signs["pairs"]) + len(signs["checks"])
     links = [
         (
             "Pic",
-            "40-picture road signs test",
+            f"{core_picture_count()}-picture road signs test",
             "Start with the broad permit-test image round",
             "road-signs-practice-test.html?mode=road-signs-core#practice",
-            "40",
+            str(core_picture_count()),
         ),
         (
             "FL",
-            "Florida regulatory signs",
-            "Practice Florida rule signs and official source checks",
-            "florida-dmv-road-signs-practice.html",
-            "24",
+            "Florida sign self-check",
+            "Explain the driver’s action in each situation",
+            "florida-dmv-road-signs-practice.html#sign-check",
+            str(sign_count),
         ),
         (
             "Cards",
@@ -1845,7 +1952,7 @@ def render_home_road_sign_panel():
             "Score",
             "40 of 50 pass score",
             "Track the Florida Class E readiness target",
-            "florida-dmv-permit-practice-test.html",
+            "dmv-permit-test-passing-score-calculator.html?state=florida#score-calculator",
             "40/50",
         ),
     ]
@@ -2598,12 +2705,14 @@ def render_virginia_knowledge_retest():
 def render_dmv_checklist_widget(widget):
     states = widget.get("states", [])
     items = widget.get("items", [])
+    guides = {r["state"]: r["practice-url"] for r in dmv_workbench_routes()}
+
     def permit_detail_attr(state):
         detail = state.get("firstPermitDetail")
         return f' data-first-permit-detail="{esc(detail)}"' if detail else ""
 
     options = "".join(
-        f'<option value="{esc(state["value"])}" data-manual-label="{esc(state["manualLabel"])}" data-manual-url="{esc(state["manualUrl"])}" data-real-id-url="{esc(state.get("realIdUrl", ""))}" data-first-permit-source-url="{esc(state.get("firstPermitSourceUrl", ""))}"{permit_detail_attr(state)} data-mixed-practice-url="{esc(dmv_mixed_practice(state).get("href", ""))}" data-sign-url="{esc(state["signUrl"])}" data-format="{esc(state["format"])}" data-focus="{esc(state["focus"])}" data-agency="{esc(state.get("agency", "State agency"))}" data-documents="{esc(state.get("documents", ""))}" data-appointment="{esc(state.get("appointment", ""))}" data-retake="{esc(state.get("retake", ""))}">{esc(state["label"])}</option>'
+        f'<option value="{esc(state["value"])}" data-manual-label="{esc(state["manualLabel"])}" data-manual-url="{esc(state["manualUrl"])}" data-real-id-url="{esc(state.get("realIdUrl", ""))}" data-first-permit-source-url="{esc(state.get("firstPermitSourceUrl", ""))}"{permit_detail_attr(state)} data-practice-url="{guides[state["value"]]}#practice" data-sign-url="{guides[state["value"]]}#sign-check" data-format="{esc(state["format"])}" data-focus="{esc(state["focus"])}" data-agency="{esc(state.get("agency", "State agency"))}" data-documents="{esc(state.get("documents", ""))}" data-appointment="{esc(state.get("appointment", ""))}" data-retake="{esc(state.get("retake", ""))}">{esc(state["label"])}</option>'
         for state in states
     )
     checklist_items = "".join(
@@ -2664,7 +2773,7 @@ def render_dmv_checklist_widget(widget):
       </div>
       <div class="dmv-state-actions">
         <a href="#" data-dmv-manual-link target="_blank" rel="noopener">Open official source</a>
-        <a href="dmv-practice.html#state-paths" data-dmv-permit-link hidden>Mixed practice</a>
+        <a href="dmv-practice.html#state-paths" data-dmv-permit-link hidden>State rules</a>
         <a href="road-signs-practice-test.html#practice" data-dmv-sign-link>Road signs</a>
       </div>
       <div class="dmv-readiness-score">
@@ -3256,6 +3365,39 @@ def render_calendar_file(calendar):
     return "\r\n".join(fold_ics_line(line) for line in lines) + "\r\n"
 
 
+PREVIOUS_SIGN_CUES = {
+    "keep-right": "White rectangle reading KEEP RIGHT, with a black arrow curving around the right of a black obstruction.",
+    "one-way": "Black rectangle with a white arrow pointing right and the words ONE WAY.",
+}
+
+
+def sign_review_index():
+    """Use the published quiz selections, including starter subsets and older artwork cues."""
+    rounds = []
+    signs = {}
+    questions = []
+    published_images = {sign["image"]: sign["title"] for sign in road_sign_image_records()}
+    for slug in (ROAD_SIGN_PICTURE_SLUG, "regulatory-traffic-signs-practice-test"):
+        for mode in TOOL_BY_SLUG[slug]["quizModes"]:
+            indexes = []
+            for q in quiz_questions(mode["quiz"], mode):
+                key = q["image"]
+                signs[key] = {
+                    "cue": ROAD_SIGN_RECALL_CUES[key],
+                    "title": published_images.get(key, key.replace("-", " ").title()),
+                    "previous": PREVIOUS_SIGN_CUES.get(key),
+                    "lesson": SIGN_LESSONS.get(key),
+                    "image": road_sign_image_path(key) if key in published_images else None,
+                }
+                row = [q["q"], q["choices"][q["answer"]], q["category"], key, q.get("imageAlt", "Road sign illustration")]
+                if row not in questions:
+                    questions.append(row)
+                indexes.append(questions.index(row))
+            rounds.append({"page": slug + ".html", "mode": mode["id"], "label": mode["label"], "indexes": indexes})
+    data = json.dumps(dict(rounds=rounds, questions=questions, signs=signs), separators=(",", ":")).replace("<", r"\u003c")
+    return f'<script type="application/json" data-sign-review-index>{data}</script>'
+
+
 def render_sign_visual(question, image_id):
     key = question.get("image")
     if not key:
@@ -3265,11 +3407,7 @@ def render_sign_visual(question, image_id):
         return ""
     label = ROAD_SIGN_RECALL_CUES[key]
     legacy_label = question.get("imageAlt", "Road sign illustration")
-    previous_cues = {
-        "keep-right": "White rectangle reading KEEP RIGHT, with a black arrow curving around the right of a black obstruction.",
-        "one-way": "Black rectangle with a white arrow pointing right and the words ONE WAY.",
-    }
-    previous = f' data-quiz-previous-cue="{esc(previous_cues[key])}"' if key in previous_cues else ""
+    previous = f' data-quiz-previous-cue="{esc(PREVIOUS_SIGN_CUES[key])}"' if key in PREVIOUS_SIGN_CUES else ""
     return f"""<figure class="question-visual">
   <div class="sign-art" id="{esc(image_id)}" role="img" aria-label="{esc(label)}" data-quiz-image-key="{esc(key)}" data-quiz-legacy-label="{esc(legacy_label)}"{previous}>{svg}</div>
   <figcaption>Look at the sign, then choose the safest meaning or driver action.</figcaption>
@@ -3572,6 +3710,8 @@ def render_related(slugs, current_slug=""):
     cards = []
     seen = set()
     for slug in slugs or []:
+        if slug and slug.endswith("-permit-practice-test"):
+            slug = slug.replace("-permit-practice-test", "-road-signs-practice")
         tool = TOOL_BY_SLUG.get(slug)
         if tool and tool.get("indexable") is False:
             slug = tool.get("replacementSlug", "")
@@ -3593,7 +3733,9 @@ def render_dmv_test_day_bridge(tool):
     slug = tool.get("slug", "")
     is_sign_page = "road-signs" in slug
     pair_href = state.get("permitUrl") if is_sign_page else state.get("signUrl")
-    pair_label = "Permit practice" if is_sign_page else "Road signs drill"
+    if not is_sign_page and pair_href:
+        pair_href += "#sign-check"
+    pair_label = "Permit practice" if is_sign_page else "Road sign self-check"
     pair_slug = str(pair_href or "").removesuffix(".html")
     pair_tool = TOOL_BY_SLUG.get(pair_slug)
     if is_sign_page and (pair_slug == slug or (pair_tool and pair_tool.get("indexable") is False)):
@@ -3853,7 +3995,6 @@ def render_hub(hub):
 
 def render_dmv_launcher(heading="Choose a DMV practice path"):
     launch = DATA["home"].get("dmvLaunch", {})
-    stats = launch.get("stats", [])
     modes = launch.get("modes", [])
     state_cards = []
     for guide in STATE_GUIDES.values():
@@ -3883,10 +4024,7 @@ def render_dmv_launcher(heading="Choose a DMV practice path"):
             f'<div class="state-card-actions">{actions}</div></article>'
         )
     state_cards_html = "".join(state_cards)
-    stat_cards = "".join(
-        f'<div><strong>{esc(item["value"])}</strong><span>{esc(item["label"])}</span></div>'
-        for item in stats
-    )
+    stat_cards = render_dmv_stats()
     mode_cards = "".join(
         f'<article><span>{esc(item["label"])}</span><strong>{esc(item["title"])}</strong><p>{esc(item["text"])}</p></article>'
         for item in modes
@@ -3920,7 +4058,7 @@ def render_dmv_journey_dashboard():
     default_state = next((route for route in routes if route["state"] == "florida"), routes[0])
     options = []
     route_attributes = (
-        "label", "practice-url", "mixed-practice-url", "checklist-url",
+        "label", "practice-url", "checklist-url",
         "checklist-available", "score-available", "source-url",
     )
     for route in routes:
@@ -3935,7 +4073,7 @@ def render_dmv_journey_dashboard():
     <div>
       <p class="eyebrow">Saved on this device</p>
       <h2 id="dmv-journey-title">Your DMV study path</h2>
-      <p class="section-intro">Build a baseline, revisit weak areas, use mixed practice where available, and confirm test-day logistics.</p>
+      <p class="section-intro">Build a baseline, revisit weak areas, check state rules, and confirm test-day logistics.</p>
     </div>
     <label class="journey-state-control">Your state
       <select data-journey-state disabled>{"".join(options)}</select>
@@ -3964,7 +4102,7 @@ def render_dmv_journey_dashboard():
   <div class="journey-steps" aria-label="DMV readiness milestones">
     <article data-journey-step="warmup"><span>1</span><div><strong>Build a 10-question baseline</strong><p>Attempt 10 different questions.</p></div><b data-journey-step-status>Not started</b></article>
     <article data-journey-step="review"><span>2</span><div><strong>Repair the weak area</strong><p>Use misses to choose signs or state rules.</p></div><b data-journey-step-status>Waiting</b></article>
-    <article data-journey-step="passes"><span>3</span><div><strong data-journey-mixed-title>Meet two mixed-practice targets</strong><p data-journey-mixed-copy>Two full sets for this state in 14 days. Older scores without a recorded round type stay in history but do not count here.</p></div><b data-journey-step-status>0 of 2</b></article>
+    <article data-journey-step="rules"><span>3</span><div><strong><a data-journey-rules href="{default_state["practice-url"]}#practice">Review state rules</a></strong><p>Explain a local rule before revealing the answer.</p></div><b>Self-check</b></article>
     <article data-journey-step="ready"><span>4</span><div><strong data-journey-ready-title>Mark the test-day checklist</strong><p>Confirm documents, source, and visit logistics.</p></div><b data-journey-step-status>0 of {len(checklist)}</b></article>
   </div>
   <div class="journey-recent" data-journey-recent hidden>
@@ -3983,19 +4121,16 @@ def render_dmv_journey_dashboard():
 
 
 def render_dmv_source_matrix():
-    launch_states = {
-        state.get("label", ""): state
-        for state in DATA["home"].get("dmvLaunch", {}).get("states", [])
-    }
+    guides = {r["state"]: r["practice-url"] for r in dmv_workbench_routes()}
     rows = []
     for state in get_dmv_checklist_states():
-        launch_state = launch_states.get(state.get("label", ""), {})
+        guide = guides[state["value"]]
         rows.append(f"""<tr>
   <th scope="row">{esc(state.get("label", ""))}</th>
   <td>{esc(state.get("agency", "State agency"))}</td>
   <td><a href="{esc(state.get("manualUrl", "#"))}" target="_blank" rel="noopener">{esc(state.get("manualLabel", "Official source"))}</a></td>
-  <td><a href="{esc(launch_state.get("href", state.get("permitUrl", "dmv-practice.html")))}">Permit</a></td>
-  <td><a href="{esc(state.get("signUrl", find_state_sign_href(state.get("label", ""))))}">Signs</a></td>
+  <td><a href="{guide}#practice">Rules</a></td>
+  <td><a href="{guide}#sign-check">Signs</a></td>
   <td><a href="{esc(checklist_href_for_state(state))}">Checklist</a></td>
 </tr>""")
     if not rows:
@@ -4008,7 +4143,7 @@ def render_dmv_source_matrix():
   </div>
   <div class="source-matrix-scroll">
     <table>
-      <thead><tr><th>State</th><th>Agency</th><th>Official source</th><th>Permit</th><th>Signs</th><th>Checklist</th></tr></thead>
+      <thead><tr><th>State</th><th>Agency</th><th>Official source</th><th>Rules</th><th>Signs</th><th>Checklist</th></tr></thead>
       <tbody>{"".join(rows)}</tbody>
     </table>
   </div>
@@ -4019,9 +4154,9 @@ def render_home_tool_roles():
     cards = [
         (
             "Florida signs",
-            "Use for Florida regulatory and official sign checks",
-            "Start here for Do Not Enter, Wrong Way, One Way, speed, right-turn, no-passing, and yellow warning signs in a Florida permit-test context.",
-            "florida-dmv-road-signs-practice.html",
+            "Florida sign self-check",
+            "Decide who goes first, where to stop and how road conditions affect speed.",
+            "florida-dmv-road-signs-practice.html#sign-check",
         ),
         (
             "Regulatory signs",
@@ -4049,9 +4184,9 @@ def render_home_tool_roles():
         ),
         (
             "Florida permit",
-            "Use after signs for 40 of 50 Class E context",
-            "Move here when you need Florida practice questions, FLHSMV links, TLSAE separation, and the 40 of 50 pass score.",
-            "florida-dmv-permit-practice-test.html",
+            "Florida rules self-check",
+            "Check learner restrictions, school bus stops and when to use headlights.",
+            "florida-dmv-road-signs-practice.html#practice",
         ),
     ]
     items = "".join(
@@ -4069,9 +4204,9 @@ def render_florida_dmv_cluster():
     cards = [
         (
             "Florida permit",
-            "Florida Class E permit practice",
-            "Start with the Class E confusion map, then run quick practice, signs, and mock review.",
-            "florida-dmv-permit-practice-test.html",
+            "Florida rules self-check",
+            "Check learner restrictions, school bus stops and when to use headlights.",
+            "florida-dmv-road-signs-practice.html#practice",
         ),
         (
             "Class E vs TLSAE",
@@ -4081,9 +4216,9 @@ def render_florida_dmv_cluster():
         ),
         (
             "Florida signs",
-            "Regulatory traffic signs first",
-            "Drill Do Not Enter, Wrong Way, One Way, speed, no passing, school, and pedestrian signs.",
-            "florida-dmv-road-signs-practice.html",
+            "Florida sign self-check",
+            "Decide who goes first, where to stop and how road conditions affect speed.",
+            "florida-dmv-road-signs-practice.html#sign-check",
         ),
         (
             "Documents",
@@ -4309,7 +4444,11 @@ def render_divided_highway_drill():
         <p><strong>B, Divided Highway Ends.</strong> Follow the upward arrow on the right: it moves inward as the divider drops out. Be ready for oncoming traffic across a center line instead of across a physical barrier.</p>
         <p><strong>A, Divided Highway.</strong> The upward arrow bends away from the center toward the top, where the divider begins. Stay in the lane marked for your direction. This is a warning, not a Keep Right sign at an island.</p>
       </details>
-      <p><a class="info-card-link" href="california-dmv-road-signs-practice.html?mode=signs#practice">Practice both signs in the full California picture set</a></p>
+      <details class="contrast-transfer">
+        <summary>Reverse the situation. You see a painted center line now and sign A ahead. Will the two directions still share an undivided road?</summary>
+        <p>No. Trace the right arrow from the bottom. The black divider appears between the arrows as they separate. Looking only at the opposing arrowheads misses the change in separation.</p>
+      </details>
+      {render_picture_review_return()}
       <p class="contrast-source"><a href="https://mutcd.fhwa.dot.gov/pdfs/11th_Editionr1/Chapter2cr1.pdf#page=25">FHWA Figure 2C-6: W6-1 and W6-2</a> &middot; <a href="https://mutcd.fhwa.dot.gov/pdfs/11th_Editionr1/Chapter2cr1.pdf#page=26">FHWA Sections 2C.20 and 2C.21</a></p>
     </div>
   </div>
@@ -4438,7 +4577,6 @@ def render_hill_warning_drill():
         <summary>The crest hides the road ahead. Is the main problem controlling downhill speed or seeing far enough to stop?</summary>
         <p><strong>B warns that the crest limits how far you can see.</strong> Slow before the crest so you have room to stop within the visible road. Do not pull out to pass when you cannot see oncoming traffic. A yellow advisory-speed plaque may give a recommended speed for that crest; it is not a guarantee that the speed is safe in every condition.</p>
       </details>
-      <p><a class="info-card-link" href="new-york-dmv-road-signs-practice.html?mode=signs&amp;focus=Road%20condition%20signs#practice">Practice the descent sign in the New York set</a></p>
       <p class="contrast-source"><a href="https://mutcd.fhwa.dot.gov/pdfs/11th_Editionr1/Chapter2cr1.pdf#page=23">FHWA: Hill and Hill Blocks View, Figure 2C-5</a> &middot; <a href="https://mutcd.fhwa.dot.gov/pdfs/11th_Editionr1/Chapter2cr1.pdf#page=24">FHWA: hills with limited sight distance</a> &middot; <a href="https://www.dmv.ca.gov/portal/handbook/california-driver-handbook/navigating-the-roads/">California DMV: passing with limited visibility</a></p>
     </div>
   </div>
@@ -4715,9 +4853,16 @@ def render_road_sign_cheat_sheet_page():
         signs = []
         for sign in group.get("signs", []):
             sign_count += 1
+            lesson = SIGN_LESSONS.get(sign["image"])
+            link = ""
+            if lesson:
+                href, label = lesson
+                href = href.removeprefix(ROAD_SIGN_CHEAT_SHEET_SLUG + ".html")
+                link = f'<a class="sheet-lesson" href="{esc(href)}">{esc(label)}</a>'
             signs.append(f"""<article class="cheat-sign-card">
   <div class="cheat-sign-visual">{render_road_sign_image(sign["image"], sign["title"], lazy=False)}</div>
   <div><strong>{esc(sign["title"])}</strong><p>{esc(sign["meaning"])}</p>
+{link}
     <label class="sheet-sign-picker" data-sheet-sign-picker hidden>
       <input type="checkbox" value="{esc(sign["image"])}" data-sheet-sign aria-label="{esc(f'Select for review: {sign["title"]}')}">
       <span>Select for review</span>
@@ -4805,6 +4950,7 @@ def render_road_sign_cheat_sheet_page():
     <p><strong>Material check {esc(road_sign_materials()["checkedOn"])}:</strong> Illustrations and labels checked for cross-material consistency; the web page records the scope and official sources. These simplified pictures are not an instructor assessment or a substitute for your state handbook.</p>
   </footer>
 </section>
+{render_decision_checks()}
 <section class="card-group">
   <h2>Turn the sheet into permit-test practice</h2>
   <div class="card-grid">
@@ -5081,7 +5227,7 @@ def render_dmv_daily_question_page():
         source = record["source"]
         source_link = (
             f'\n  <p data-daily-source hidden><a href="{esc(source["url"])}" target="_blank" rel="noopener noreferrer">{esc(source["label"])}</a></p>'
-            if source else ""
+            if source and source["url"] != record["practice"] else ""
         )
         external = ' target="_blank" rel="noopener noreferrer"' if is_external_url(record["practice"]) else ""
         cards.append(f"""<article class="daily-question-card{" is-active" if index == 0 else ""}" data-daily-card data-state="{esc(record["state"])}" data-state-label="{esc(record["stateLabel"])}" data-category="{esc(record["category"])}" data-answer="{esc(record["answer"])}" data-practice-url="{esc(record["practice"])}" {"hidden" if index else ""}>
@@ -5115,7 +5261,7 @@ def render_dmv_daily_question_page():
         },
         {
             "q": "Should I use one daily question instead of a practice test?",
-            "a": "No. A daily question is a warm-up. Use the full state practice page, road-sign drill, passing-score calculator, and checklist before test day.",
+            "a": "No. A daily question is a warm-up. Use the state guide, road-sign drill, passing-score calculator, and checklist before test day.",
         },
     ])
     body = f"""<section class="hero tool-hero">
@@ -5160,7 +5306,7 @@ def render_dmv_daily_question_page():
 </section>
 <section class="content-section">
   <h2>How to use a daily DMV question</h2>
-  <p>Use the question as a quick readiness signal. If you miss it or need too long, open the matching full practice page instead of guessing through more random questions.</p>
+  <p>Use the question as a quick readiness signal. If you miss it or need too long, use the linked drill or source to explain the correct decision.</p>
 </section>
 <section class="content-section">
   <h2>What to do after the question</h2>
@@ -5194,9 +5340,8 @@ def dmv_study_records():
             "rule": score.get("rule") or "Check the requirements for your applicant path.",
             "manualUrl": score.get("manualUrl") or route["source-url"],
             "manualLabel": score.get("manualLabel") or f'{route["agency"]} driver manual',
-            "mixedPracticeUrl": score.get("mixedPracticeUrl") or "",
-            "signUrl": score.get("signUrl") or route["state-sign-url"],
-            "permitUrl": score.get("permitUrl") or route["practice-url"],
+            "signUrl": route["practice-url"] + "#sign-check",
+            "permitUrl": route["practice-url"] + "#practice",
             "studySourcesUrl": f'{route["practice-url"]}#sources' if route["checklist-available"] == "false" else "",
             "checklistUrl": route["checklist-url"],
             "checklistAvailable": route["checklist-available"],
@@ -5214,19 +5359,13 @@ def render_dmv_mistake_log_page():
     default = next((item for item in records if item["value"] == "florida"), records[0] if records else {})
     options = [DMV_STUDY_STATE_PLACEHOLDER]
     for item in records:
-        mixed = item["mixedPracticeUrl"]
-        permit = find_dmv_permit_tool_for_state(item) if mixed else None
-        mode = next((mode for mode in (permit or {}).get("quizModes", []) if mode["id"] == "mock"), None)
-        right_of_way = ""
-        if mode and any(q.get("category") == "Right of way" for q in quiz_questions(mode["quiz"], mode)):
-            right_of_way = f'{mixed.partition("#")[0]}&focus={quote("Right of way")}#practice'
         local_case = f'#right-of-way-{item["value"]}' if item["value"] in {"texas", "illinois"} else ""
         options.append(
             f'<option value="{esc(item["value"])}" data-state-label="{esc(item["label"])}" '
             f'data-source-url="{esc(item["manualUrl"])}" data-right-of-way-case="{esc(local_case)}" '
             f'data-study-sources-url="{esc(item["studySourcesUrl"])}" '
-            f'data-practice-url="{esc(item["permitUrl"])}" data-mixed-url="{esc(mixed)}" '
-            f'data-right-of-way-url="{esc(right_of_way)}" data-score-url="{esc(item["scoreUrl"])}" '
+            f'data-practice-url="{esc(item["permitUrl"])}" '
+            f'data-score-url="{esc(item["scoreUrl"])}" '
             f'data-signs-url="{esc(item["signUrl"])}" data-checklist-url="{esc(item["checklistUrl"])}" '
             f'data-checklist-label="{esc(item["checklistLabel"])}" data-checklist-available="{esc(item["checklistAvailable"])}" '
             f'data-rule="{esc(item["rule"])}" {"selected" if item["value"] == default.get("value") else ""}>{esc(item["label"])}</option>'
@@ -5282,9 +5421,12 @@ def render_dmv_mistake_log_page():
 <section class="mistake-log-tool tool-block" id="mistake-log" data-dmv-mistake-log>
   <div class="tool-section-head">
     <span class="eyebrow">Weak-area tracker</span>
-    <h2>Save the question you missed</h2>
-    <p class="section-intro">Log only mistakes that reveal a pattern. The useful output is the next review action, not a long list.</p>
+    <h2>Review missed questions</h2>
+    <p class="section-intro">Road sign quizzes save missed questions in this browser. Add your own notes below for rules or situations you want to remember.</p>
   </div>
+  {sign_review_index()}
+  <section class="sign-review" data-sign-review hidden aria-label="Road sign review"></section>
+  <h3>My notes</h3>
   <div class="mistake-log-grid">
     <form class="mistake-log-form" data-mistake-form>
       <label>State <select data-mistake-state>{''.join(options)}</select></label>
@@ -5301,20 +5443,20 @@ def render_dmv_mistake_log_page():
       </div>
     </form>
     <aside class="mistake-log-summary" data-dmv-state-details>
-      <article><span data-mistake-total-label>Total saved</span><strong data-mistake-total>0</strong><p>Keep the list short and current.</p></article>
+      <article><span data-mistake-total-label>Personal notes</span><strong data-mistake-total>0</strong><p>Keep the list short and current.</p></article>
       <article><span data-mistake-top-label>Top {esc(default.get("label", "Florida"))} weak area</span><strong data-mistake-top-topic>None yet</strong><p data-mistake-next>Save a mistake to get a next action.</p></article>
       <article><span>Selected state</span><strong data-mistake-state-label>{esc(default.get("label", "Florida"))}</strong><p data-mistake-rule>{esc(default.get("rule", "Confirm with official source"))}</p></article>
       <div class="mistake-log-actions">
         <a href="{esc(default.get("manualUrl", "#"))}" target="_blank" rel="noopener" data-mistake-source>Official source</a>
-        <a href="{esc(default.get("mixedPracticeUrl") or "dmv-practice.html")}" data-mistake-practice>Open Florida mixed practice</a>
-        <a href="{esc(default.get("signUrl", "road-signs-practice-test.html"))}" data-mistake-signs>Signs</a>
+        <a href="{esc(default["permitUrl"])}" data-mistake-practice>Review Florida rules</a>
+        <a href="{esc(default.get("signUrl", "road-signs-practice-test.html"))}" data-mistake-signs>Road sign self-check</a>
         <a href="dmv-permit-test-study-plan.html?state=florida#study-plan" data-mistake-plan>Study plan</a>
         <a href="{esc(default.get("checklistUrl", "dmv-test-day-checklist.html"))}" data-mistake-checklist>Checklist</a>
       </div>
     </aside>
   </div>
   <div class="mistake-log-list" data-mistake-list>
-    <p>No saved mistakes yet. Add one missed question or weak topic above.</p>
+    <p>No personal notes yet. Add a note above to remember a rule.</p>
   </div>
 </section>
 <section class="content-section">
@@ -5333,7 +5475,7 @@ def render_dmv_mistake_log_page():
     <article class="info-card"><span>One-way or lane direction</span><h3>Separate road direction from lane movement</h3><p>One Way controls the road. Lane arrows control what your lane can do. Save these misses together so the next drill focuses on arrows and permitted turns.</p><a class="info-card-link" href="{esc(topic_review['one-way-lane-direction'][1])}">Direction drill</a></article>
     <article class="info-card"><span>Right-of-way</span><h3>Move from sign cue to driver order</h3><p>If the miss is about who goes first, the next drill should be state practice, not another sign-only round.</p><a class="info-card-link" href="dmv-practice.html#state-paths">State practice</a></article>
     <article class="info-card"><span>Course, exam, permit</span><h3>Map the process before the visit</h3><p>If the miss is about TLSAE, the Class E exam, online testing, documents, or first issuance, switch from practice questions to the process map.</p><a class="info-card-link" href="florida-class-e-knowledge-exam-tlsae.html">Florida Class E map</a></article>
-    <article class="info-card"><span>Documents or appointment</span><h3>Use official documents before scheduling</h3><p>A high practice score does not solve identity, Social Security number, address, parent forms, fees, appointment, or local service-center steps.</p><a class="info-card-link" href="dmv-test-day-checklist.html?state=florida#dmv-checklist">Checklist</a></article>
+    <article class="info-card"><span>Documents or appointment</span><h3>Use official documents before scheduling</h3><p>A high practice score does not solve identity, Social Security number, address, parent forms, fees, appointment, or local service-center steps.</p><a class="info-card-link" href="dmv-test-day-checklist.html#dmv-checklist">Checklist</a></article>
   </div>
 </section>
 <section class="content-section" id="speed-sign-decision" aria-labelledby="speed-sign-decision-heading">
@@ -5400,7 +5542,7 @@ def render_dmv_study_plan_page():
         f'data-sign-included="{str(item.get("sectionIncluded", False)).lower()}" '
         f'data-source-url="{esc(item["manualUrl"])}" '
         f'data-study-sources-url="{esc(item["studySourcesUrl"])}" '
-        f'data-mixed-practice-url="{esc(item["mixedPracticeUrl"])}" '
+        f'data-practice-url="{esc(item["permitUrl"])}" '
         f'data-signs-url="{esc(item["signUrl"])}" '
         f'data-checklist-url="{esc(item["checklistUrl"])}" '
         f'data-checklist-label="{esc(item["checklistLabel"])}" data-checklist-available="{esc(item["checklistAvailable"])}" '
@@ -5416,8 +5558,8 @@ def render_dmv_study_plan_page():
         f"""<tr data-score-row data-state-name="{esc((item["label"] + " " + item["agency"] + " " + item["rule"]).lower())}">
   <th scope="row">{esc(item["label"])}</th>
   <td>{esc(item["rule"])}</td>
-  <td>{f'<a href="{esc(item["mixedPracticeUrl"])}">Open mixed set</a>' if item["mixedPracticeUrl"] else 'Not offered here'}</td>
-  <td><a href="{esc(item["signUrl"])}">Signs</a></td>
+  <td><a href="{esc(item["permitUrl"])}">Review rules</a></td>
+  <td><a href="{esc(item["signUrl"])}">Review signs</a></td>
   <td><a href="{esc(item["checklistUrl"])}">{esc(item["checklistLabel"])}</a></td>
 </tr>"""
         for item in records
@@ -5480,16 +5622,18 @@ def render_dmv_study_plan_page():
     </select></label>
   </div>
   {render_dmv_comparison_alternative(records)}
+  {sign_review_index()}
+  <section class="sign-review" data-sign-review hidden aria-label="Road sign review"></section>
   <div class="study-plan-summary" data-dmv-state-details>
     <article><span data-study-agency>{esc(default["agency"])}</span><strong data-study-rule>{esc(default["rule"])}</strong><p>Confirm exact wording with the official state source.</p></article>
-    <article><span>Day-one baseline</span><strong>10 sign questions</strong><p>A short diagnostic, not a state exam score.</p></article>
-    <article><span>Review focus</span><strong data-study-focus-label>Choose from your misses</strong><p>Work on one repeat mistake before adding more questions.</p></article>
+    <article><span>10-sign baseline</span><strong data-study-baseline>Ready to start</strong><p data-study-baseline-note>Compare the same 10 questions over time. This is a practice score.</p></article>
+    <article><span>Review focus</span><strong data-study-focus-label>Choose from your misses</strong><p data-study-reason>Use your practice results to choose what to review next.</p></article>
     <article><span>Final checkpoint</span><strong data-study-checkpoint>Day 7: final checklist</strong><p>Recheck visit details on the last study day.</p></article>
   </div>
   <div class="study-plan-actions" data-dmv-state-details>
     <a href="{esc(default["manualUrl"])}" target="_blank" rel="noopener" data-study-source>Official source</a>
-    <a href="{esc(default["mixedPracticeUrl"])}" data-study-practice{' hidden' if not default["mixedPracticeUrl"] else ''}>Mixed practice</a>
-    <a href="{esc(default["signUrl"])}" data-study-signs>Road signs</a>
+    <a href="{esc(default["signUrl"])}#practice" data-study-practice>State rules</a>
+    <a href="{ROAD_SIGN_PICTURE_SLUG}.html#practice" data-study-signs>Road signs</a>
     <a href="{esc(default["checklistUrl"])}" data-study-checklist>Checklist</a>
     <a href="{esc(default["scoreUrl"])}" data-study-score>Passing score</a>
   </div>
@@ -5519,7 +5663,7 @@ def render_dmv_study_plan_page():
   </div>
   <div class="source-matrix-scroll">
     <table>
-      <thead><tr><th>State</th><th>Passing rule</th><th>Mixed practice</th><th>Signs</th><th>Permit steps or checklist</th></tr></thead>
+      <thead><tr><th>State</th><th>Passing rule</th><th>State rules</th><th>Road signs</th><th>Permit steps or checklist</th></tr></thead>
       <tbody>{state_rows}</tbody>
     </table>
   </div>
@@ -5748,10 +5892,7 @@ def render_dmv_score_calculator(records):
         f'data-sign-url="{esc(item["signUrl"])}" '
         f'data-primary-topic="{esc(item["primaryTopic"])}" '
         f'data-official-practice-url="{esc(item["officialPracticeUrl"])}" '
-        f'data-mixed-practice-url="{esc(item.get("mixedPracticeUrl", ""))}" '
-        f'data-mixed-questions="{esc(item.get("mixedQuestions", ""))}" '
-        f'data-mixed-correct="{esc(item.get("mixedCorrect", ""))}" '
-        f'data-practice-url="{esc(item.get("mixedPracticeUrl") or item["signUrl"])}" '
+        f'data-practice-url="{esc(item["signUrl"])}" '
         f'data-checklist-url="{esc(item["testDayUrl"])}" '
         f'data-test-day-label="{esc(item["testDayLabel"])}" '
         f'data-test-day-is-permit-guide="{str(item["testDayIsPermitGuide"]).lower()}">{esc(item["label"])}</option>'
@@ -5778,7 +5919,7 @@ def render_dmv_score_calculator(records):
       </div>
       <div class="score-actions" data-dmv-state-details>
         <a href="{esc(default["scoreRuleUrl"])}" target="_blank" rel="noopener" data-score-source>Official source</a>
-        <a href="{esc(default.get("mixedPracticeUrl") or default["signUrl"])}" data-score-practice>{'Mixed practice' if default.get("mixedPracticeUrl") else 'Road-sign practice'}</a>
+        <a href="{esc(default["signUrl"])}" data-score-practice>Road-sign practice</a>
         <a href="{esc(default["testDayUrl"])}" data-score-checklist>{esc(default["testDayLabel"])}</a>
       </div>
     </aside>
@@ -5813,11 +5954,11 @@ def render_dmv_score_calculator(records):
         <span data-score-percent>--</span>
         <strong data-score-status>Enter your practice score.</strong>
         <p data-score-message></p>
-        <p data-score-mixed-result hidden><b>TestDayTools mixed set:</b> <span data-score-mixed-message></span></p>
+
         <div class="score-next-step" data-score-next hidden>
           <strong data-score-next-title>Choose the next review step</strong>
           <p data-score-next-copy></p>
-          <a href="{esc(default.get("mixedPracticeUrl") or default["signUrl"])}" data-score-next-link data-dmv-state-link data-dmv-state="{esc(default["label"])}" data-dmv-path="practice">{'Open mixed practice' if default.get("mixedPracticeUrl") else 'Open road-sign practice'}</a>
+          <a href="{esc(default["signUrl"])}" data-score-next-link data-dmv-state-link data-dmv-state="{esc(default["label"])}" data-dmv-path="practice">Open road-sign practice</a>
         </div>
       </div>
     </form>
@@ -5843,9 +5984,8 @@ def render_dmv_score_answers(records):
             )
         sample = item["officialPracticeUrl"] if (
             item["questions"] and not item["sectionQuestions"] and not item["minimumQuestions"]
-            and not item.get("mixedPracticeUrl")
         ) else ""
-        practice_label = f'Open {item["agency"]} sample practice' if sample else "Open practice"
+        practice_label = f'Open {item["agency"]} sample practice' if sample else "Review state rules"
         cards.append(f"""<article class="score-answer-card" id="{esc(item["value"])}-permit-test-passing-score">
   <span>State answer</span>
   <h3>How many questions can you miss on the {esc(item["label"])} permit test?</h3>
@@ -5901,7 +6041,7 @@ def render_dmv_score_page():
     records = [record for record in dmv_score_records() if record["label"] in guides]
     for record in records:
         guide = guides[record["label"]]
-        record.update(signUrl=guide["slug"] + ".html", mixedPracticeUrl="", mixedQuestions="", mixedCorrect="")
+        record.update(permitUrl=guide["slug"] + ".html#practice", signUrl=guide["slug"] + ".html#sign-check")
         if record["label"] == "Pennsylvania":
             record["percent"] = ""
         if guide.get("minimum"):
@@ -6004,15 +6144,15 @@ def render_dmv_hub(hub):
         <a href="#state-paths">Choose state</a>
         <a href="dmv-permit-test-question-of-the-day.html">Daily question</a>
         <a href="dmv-permit-test-mistake-log.html">Mistake log</a>
-        <a href="florida-dmv-permit-practice-test.html">Florida permit</a>
+        <a href="florida-dmv-road-signs-practice.html#practice">Florida rules</a>
         <a href="dmv-test-day-checklist.html?state=florida">Florida checklist</a>
         <a href="florida-class-e-knowledge-exam-tlsae.html">Class E map</a>
         <a href="florida-dmv-permit-documents-checklist.html">Florida docs</a>
         <a href="dmv-permit-test-study-plan.html">Study plan</a>
         <a href="dmv-permit-test-passing-score-calculator.html">Passing score</a>
         <a href="dmv-permit-test-requirements-by-state.html">Requirements</a>
-        <a href="florida-dmv-road-signs-practice.html">Florida signs</a>
-        <a href="#permit-tests">Permit tests</a>
+        <a href="florida-dmv-road-signs-practice.html#sign-check">Florida signs</a>
+        <a href="#permit-tests">Permit tools</a>
         <a href="#official-sources">Official sources</a>
         <a href="dmv-test-day-checklist.html">Checklist</a>
       </div>
@@ -6121,11 +6261,13 @@ def render_state_guide(guide):
     )
     rules, questions = [], []
 
-    def question(kind, prompt, answer, explanation, section):
+    def question(kind, prompt, answer, explanation, section, url=None):
+        reference = (f'<strong>Source:</strong> <a href="{esc(url)}">{esc(section)}</a>'
+                     if url else f'<strong>Manual:</strong> {esc(section)}')
         return (
             f'<details data-guide-question="{kind}"><summary>{len(questions) + 1}. {esc(prompt)}</summary>'
             f'<p><strong>Answer:</strong> {esc(answer)}</p>'
-            f'<p>{esc(explanation)}</p><p><strong>Manual:</strong> {esc(section)}</p></details>'
+            f'<p>{esc(explanation)}</p><p>{reference}</p></details>'
         )
 
     for section, label, explanation, prompt1, answer1, prompt2, answer2, *support in guide["rules"]:
@@ -6134,12 +6276,25 @@ def render_state_guide(guide):
         for prompt, answer in ((prompt1, answer1), (prompt2, answer2)):
             questions.append(question("state", prompt, answer, explanation, section))
     state_questions = "".join(questions)
-    for entry in [q for q in DATA["quizzes"][guide["signQuiz"]] if q.get("image")][:10]:
-        image = entry["image"]
+    practice = guide["signPractice"]
+    pairs, checks = [], []
+    for pair in practice["pairs"]:
+        image = pair["image"]
         art = render_road_sign_image(image, ROAD_SIGN_RECALL_CUES[image])
-        answer = question("sign", entry["q"], entry["choices"][entry["answer"]], entry["explanation"], guide["signs"])
-        questions.append(f'<article class="state-sign-question">{art}{answer}</article>')
-    sign_questions = "".join(questions[len(guide["rules"]) * 2:])
+        start = len(questions)
+        for prompt, answer, explanation in pair["cases"]:
+            questions.append(question("sign", prompt, answer, explanation, pair["source"], pair["url"]))
+        pairs.append(
+            f'<article class="state-sign-question state-sign-pair">{art}<h3>{esc(pair["title"])}</h3>'
+            f'<div>{"".join(questions[start:])}</div></article>'
+        )
+
+    meanings = {item["image"]: item["meaning"] for item in road_sign_image_records()}
+    for image, prompt, answer in practice["checks"]:
+        art = render_road_sign_image(image, ROAD_SIGN_RECALL_CUES[image])
+        check = question("sign", prompt, answer, meanings[image], guide["signs"])
+        questions.append(check)
+        checks.append(f'<article class="state-sign-question">{art}{check}</article>')
     next_steps = "".join(
         f'<li><a href="{esc(url)}">{esc(label)}</a></li>'
         for label, url in (guide["next"], *guide.get("links", []))
@@ -6150,7 +6305,7 @@ def render_state_guide(guide):
     <p class="lede">{esc(score_text)} <a href="{esc(rule_url)}">Check the official rule</a>.</p>
   </div>
 </section>
-<section class="content-section" id="official-details">
+<section class="content-section" id="official-details" data-guide-state="{esc(state.lower().replace(" ", "-"))}">
   <h2>{esc(state)} test facts</h2>
   <div class="table-wrap"><table><thead><tr><th scope="col">Topic</th><th scope="col">What to know</th><th scope="col">Source</th></tr></thead>
   <tbody>{fact_rows}</tbody></table></div>
@@ -6165,14 +6320,12 @@ def render_state_guide(guide):
   <h2>Practice {esc(state)} rules</h2>
   <p>Say what you would do before opening the answer. If you miss a scenario, review the named section in the handbook before trying the second example.</p>
   {state_questions}
-  <h2>Road sign self-check</h2>
-  <div class="table-wrap"><table><thead><tr><th scope="col">Cue</th><th scope="col">First read</th></tr></thead><tbody>
-  <tr><th scope="row">Red octagon</th><td>Stop and check the intersection.</td></tr>
-  <tr><th scope="row">Yellow diamond</th><td>Look for the warning and prepare for the condition.</td></tr>
-  <tr><th scope="row">Orange diamond</th><td>Watch for temporary work-zone conditions.</td></tr>
-  </tbody></table></div>
+  <h2 id="sign-check">Road sign self-check</h2>
+  <p>For each sign, decide what you would do in both situations before opening either answer. Which detail changes your decision?</p>
+  {"".join(pairs)}
+  <h3>Four quick sign checks</h3>
+  {"".join(checks)}
   <p><a href="dmv-road-signs-cheat-sheet.html">Full printable road sign reference</a></p>
-  {sign_questions}
   <p><a href="road-signs-practice-test.html">Take the picture quiz</a> to practice answering without seeing the solution first.</p>
 </section>
 {render_state_rule_practice(tool.get("stateRulePractice"))}

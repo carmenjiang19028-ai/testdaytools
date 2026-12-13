@@ -213,14 +213,67 @@ function setStudyLink(link, href) {
   link.href = target.href;
 }
 
-document.addEventListener("click", (event) => {
-  const link = event.target instanceof Element && event.target.closest("a[data-route-query], a[data-route-fragment]");
-  if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey
-    || event.altKey || link.target || !link.hasAttribute("href")) return;
-  const route = studyLinkTarget(link);
-  event.preventDefault();
-  window.location.assign(route.href);
-});
+// State belongs to this route. Reading another guide must not change the saved
+// dashboard preference or split the national quiz's shared mastery records.
+const studyDestinations = new Set([
+  "road-signs-practice-test.html", "regulatory-traffic-signs-practice-test.html",
+  "dmv-road-signs-cheat-sheet.html", "dmv-road-sign-flashcards.html",
+  "road-sign-shapes-and-colors-finder.html", "road-sign-learning-loop.html",
+  "dmv-permit-test-mistake-log.html", "dmv-permit-test-study-plan.html",
+  "dmv-permit-test-passing-score-calculator.html", "dmv-test-day-checklist.html",
+  "dmv-practice.html", "dmv-permit-test-question-of-the-day.html", "index.html",
+]);
+const guideState = document.querySelector("[data-guide-state]")?.dataset.guideState;
+const stateControls = [
+  "[data-study-state]", "[data-mistake-state]", "[data-score-state]", "[data-dmv-checklist-state]",
+  "[data-journey-state]", "[data-workbench-state]", "[data-daily-state]",
+].join(",");
+const stateSlug = /^[a-z]+(-[a-z]+)*$/;
+let routeState = guideState || normalizeDmvState(new URLSearchParams(location.search).get("state"));
+if (routeState === "all" || !stateSlug.test(routeState)) routeState = "";
+
+function inheritStudyState(link, target) {
+  const page = target.pathname.split("/").pop() || "index.html";
+  if (!routeState || target.origin !== location.origin || !studyDestinations.has(page) ||
+      target.searchParams.has("state") || link.getAttribute("href")?.startsWith("#")) return false;
+  target.searchParams.set("state", routeState);
+  return true;
+}
+
+// An explicit change replaces an incoming state even after reload or Back.
+function changeStudyState(value) {
+  routeState = value === "all" ? "" : normalizeDmvState(value);
+  const url = new URL(location.href);
+  if (url.searchParams.has("state")) {
+    if (routeState) url.searchParams.set("state", routeState);
+    else url.searchParams.delete("state");
+    history.replaceState(history.state, "", url);
+  }
+}
+
+function initStudyNavigation() {
+  document.addEventListener("change", event => {
+    if (event.target.matches(stateControls)) changeStudyState(event.target.value);
+  }, true);
+  // Materialize guide links for copy, keyboard navigation and opening a new tab.
+  if (guideState) {
+    document.querySelectorAll("a[href]").forEach(link => {
+      const target = studyLinkTarget(link);
+      if (inheritStudyState(link, target)) setPlanDestination(link, target.href);
+    });
+  }
+  document.addEventListener("click", event => {
+    const link = event.target instanceof Element && event.target.closest("a[href]");
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+        event.shiftKey || event.altKey || link.target || link.hasAttribute("download")) return;
+    const routed = link.hasAttribute("data-route-query") || link.hasAttribute("data-route-fragment");
+    if (!routed && !routeState) return;
+    const target = studyLinkTarget(link);
+    if (!inheritStudyState(link, target) && !routed) return;
+    event.preventDefault();
+    window.location.assign(target.href);
+  });
+}
 
 const DMV_JOURNEY_STORAGE_KEY = "tdt-dmv-journey:v1";
 const DMV_MASTERY_STORAGE_KEY = "tdt-dmv-mastery:v1";
@@ -354,10 +407,21 @@ function readUnfinishedPractice(href, key) {
   return null;
 }
 
+function livePictureRound(url) {
+  const modes = {
+    "/road-signs-practice-test.html": ["road-signs-starter", "road-signs-core"],
+    "/regulatory-traffic-signs-practice-test.html": ["regulatory-signs-starter", "regulatory-signs-core"],
+  };
+  const mode = url.searchParams.get("mode");
+  return url.origin === location.origin && Object.hasOwn(modes, url.pathname) &&
+    (!mode || modes[url.pathname].includes(mode));
+}
+
 function recentPracticeHref(progress) {
   if (typeof progress?.href !== "string" || !/^[a-z0-9-]+\.html(?:\?[^#]*)?#practice$/.test(progress.href)) return "";
-  if (!progress.draft) return progress.href;
   const href = new URL(progress.href, window.location.href);
+  if (!livePictureRound(href)) return "";
+  if (!progress.draft) return progress.href;
   href.searchParams.set("resume", "1");
   return href.pathname.split("/").pop() + href.search + href.hash;
 }
@@ -424,7 +488,15 @@ function masteryToken(value) {
 function questionMasteryId(question, state = "") {
   const prompt = question.dataset.prompt || question.querySelector("h3")?.textContent || "question";
   const answer = question.querySelector(`[data-choice="${question.dataset.answer}"]`)?.textContent || "answer";
+  return masteryId(state, prompt, answer);
+}
+
+function masteryId(state, prompt, answer) {
   return `${normalizeDmvState(state) || "general"}|${masteryToken(prompt)}|${masteryToken(answer)}`;
+}
+
+function compareDueSigns(a, b) {
+  return b.record.misses - a.record.misses || a.record.dueAt - b.record.dueAt;
 }
 
 function isDmvReviewDue(record, now) {
@@ -437,6 +509,7 @@ function getDmvMasterySummary(state = "", mastery = readDmvMastery()) {
   const now = Date.now();
   const records = Object.entries(mastery.items).filter(([id, item]) => {
     if (retiredDmvMasteryIds.has(id)) return false;
+    if (item?.href && !recentPracticeHref(item)) return false;
     const itemState = normalizeDmvState(item?.state);
     return !selectedState || itemState === selectedState || itemState === "general";
   });
@@ -585,7 +658,7 @@ function recordDmvSession({ roundId, label, href, total, correct, missed, weak, 
     missed,
     percent,
     weak: Array.isArray(weak) ? weak.slice(0, 3) : [],
-    state: selectedState,
+    state: normalizeDmvState(state || routeState || selectedState),
     mode,
     fullRound,
     practiceTargetMet,
@@ -728,6 +801,12 @@ const DMV_PERMIT_PROCESS_TOPICS = new Set(["Exam readiness", "Florida licensing"
 const PICTURE_PRACTICE_PAGE = "road-signs-practice-test.html";
 const PICTURE_REVIEW_MODE = "road-signs-core";
 const PICTURE_REVIEW_LESSONS = [
+  { page: "dmv-road-signs-cheat-sheet.html", anchor: "advance-control",
+    images: ["stop-ahead", "signal-ahead"], label: "Compare advance warnings and STOP" },
+  { page: "dmv-road-signs-cheat-sheet.html", anchor: "traction-check",
+    images: ["slippery"], label: "Compare skid marks and bends" },
+  { page: "road-sign-shapes-and-colors-finder.html", anchor: "divided-highway-check",
+    images: ["divided-highway"], label: "Compare median signs" },
   { page: "dmv-road-signs-cheat-sheet.html", anchor: "curve-warning-check",
     images: ["curve", "winding-road"], label: "Compare curve warnings" },
   { page: "road-sign-shapes-and-colors-finder.html", anchor: "railroad-crossing-check",
@@ -786,6 +865,7 @@ function initQuizzes() {
     const wrongAnswers = new Set();
     const pickedAnswers = new Map();
     const storageKey = quizMistakesKey(window.location.pathname, quiz.dataset.modeId || quizLabel);
+    const signRound = /^(road|regulatory)-signs-(starter|core)$/.test(quiz.dataset.modeId);
     let draftSignature;
     let savedMistakes = [];
     let mistakeStorageAvailable = true;
@@ -957,10 +1037,13 @@ function initQuizzes() {
 
     const dueQuestionIndexes = () => {
       const now = Date.now();
-      return masteryRecords()
+      const due = masteryRecords()
         .map((record, index) => ({ index, record }))
-        .filter(({ record }) => isDmvReviewDue(record, now))
-        .map(({ index }) => index);
+        .filter(({ record }) => isDmvReviewDue(record, now));
+      if (signRound && new URLSearchParams(location.search).has("planFocus")) {
+        due.sort(compareDueSigns);
+      }
+      return due.map(({ index }) => index);
     };
 
     const renderMasteryStats = () => {
@@ -1066,6 +1149,12 @@ function initQuizzes() {
       renderMistakes();
     };
 
+    // The same question can appear in the starter and full rounds on this page.
+    if (signRound) document.addEventListener("tdt:sign-correct", event => {
+      const match = questionsByMistakeId.get(event.detail);
+      if (match) resolveMistake(match);
+    });
+
     const renderQuestionNavigator = () => {
       if (!jumpList) return;
       if (!activeSequence.length) {
@@ -1126,6 +1215,12 @@ function initQuizzes() {
         return;
       }
 
+      // Filters and shuffled retries change the visible order, never the stored ID.
+      const activeQuestion = questions[activeQuestionIndex];
+      const heading = activeQuestion.querySelector("h3");
+      if (isDmvQuiz && heading && activeQuestion.dataset.prompt) {
+        heading.textContent = `${activePosition + 1}. ${activeQuestion.dataset.prompt}`;
+      }
       if (position) position.textContent = `Question ${activePosition + 1} of ${activeSequence.length}`;
       if (prevButton) prevButton.disabled = activePosition === 0;
       if (forwardButton) {
@@ -1303,7 +1398,7 @@ function initQuizzes() {
       }
 
       if (nextPlanTitle && nextPlanCopy && nextPlanAction && isDmvQuiz) {
-        const state = normalizeDmvState(quiz.dataset.state || readDmvJourney().state);
+        const state = normalizeDmvState(quiz.dataset.state || routeState || readDmvJourney().state);
         const missedQuestions = missedIndexes.map(index => questions[index]);
         const imageMisses = missedQuestions.filter(questionSign);
         if (suspendedRound && (!complete || nextRoundFocus)) {
@@ -1442,7 +1537,7 @@ function initQuizzes() {
         const snapshot = JSON.stringify({
           label,
           href: roundHref(focus),
-          state: quiz.dataset.state || "",
+          state: quiz.dataset.state || routeState,
           answered: answeredCount,
           total: activeTotal,
           correct: correctCount,
@@ -1554,6 +1649,7 @@ function initQuizzes() {
         });
         const feedback = question.querySelector(".feedback");
         if (feedback) feedback.textContent = "";
+        question.querySelector(".sign-review-links")?.remove();
         question.querySelector("[data-quiz-source]")?.setAttribute("hidden", "");
       });
       showRoundTimer();
@@ -1663,6 +1759,10 @@ function initQuizzes() {
       if (value === "saved") {
         const ids = new Set(savedMistakes.map(item => item.questionId));
         const savedIndexes = allQuestionIndexes().filter(index => ids.has(mistakeId(questions[index])));
+        if (signRound && new URLSearchParams(location.search).has("planFocus")) {
+          const records = masteryRecords();
+          savedIndexes.sort((a, b) => (records[b]?.misses || 1) - (records[a]?.misses || 1));
+        }
         resetQuiz();
         setActiveSequence(
           savedIndexes,
@@ -1946,10 +2046,21 @@ function initQuizzes() {
 
           const { isCorrect, feedback } = showCheckedAnswer(index, button);
           finishTimedSet(index);
-          if (isCorrect) {
-            resolveMistake(question);
-          } else {
-            rememberMistake(question);
+          if (!isCorrect) rememberMistake(question);
+          else if (signRound) document.dispatchEvent(new CustomEvent("tdt:sign-correct", { detail: mistakeId(question) }));
+          else resolveMistake(question);
+
+          const finishedSignRound = signRound && activeSequence.every(i => answered.has(i));
+          if (signRound && (finishedSignRound || !isCorrect || ["saved", "due"].includes(filterSelect?.value))) {
+            const links = document.createElement("div");
+            links.className = "sign-review-links";
+            const params = new URLSearchParams(window.location.search);
+            if (mistakeStorageAvailable) {
+              signReviewLinks(links, { state: params.get("state"), days: params.get("days"), focus: params.get("planFocus") });
+            } else {
+              links.textContent = "Changes are only available in this tab. Browser storage is unavailable.";
+            }
+            feedback.after(links);
           }
           if (isDmvQuiz) {
             recordDmvAnswer({
@@ -2121,7 +2232,7 @@ function initPracticeWorkbenches() {
 
     const selectSavedState = () => {
       if (!stateSelect) return;
-      const savedState = readDmvJourney().state;
+      const savedState = routeState || readDmvJourney().state;
       if (!savedState) return;
       const match = Array.from(stateSelect.options).find(
         (option) => normalizeDmvState(option.value || option.textContent) === savedState,
@@ -2144,7 +2255,7 @@ function initPracticeWorkbenches() {
         annotateDmvStateLink(secondary, selected, "road_signs");
       }
       if (checklist) {
-        checklist.href = selected.dataset.checklistUrl;
+        setPlanDestination(checklist, selected.dataset.checklistUrl);
         if (selected.dataset.checklistLabel) checklist.textContent = selected.dataset.checklistLabel;
         annotateDmvStateLink(checklist, selected, "checklist");
       }
@@ -2763,7 +2874,11 @@ function initRecentPracticeCards() {
       meta.textContent = progress.draft ? `${counts} · Saved in this browser` : `Last result: ${counts}`;
     }
     if (link) {
-      link.href = href;
+      const destination = new URL(href, location.href);
+      if (!routeState && stateSlug.test(progress.state || "") && progress.state !== "general") {
+        destination.searchParams.set("state", progress.state);
+      }
+      setPlanDestination(link, destination.href);
       link.textContent = progress.draft ? "Resume unfinished round" : "Open practice set";
     }
   });
@@ -2795,8 +2910,6 @@ function initDmvJourneyDashboards() {
       link, destination: studyLinkTarget(link).href, label: link.textContent,
     }));
     const readyTitle = dashboard.querySelector("[data-journey-ready-title]");
-    const mixedTitle = dashboard.querySelector("[data-journey-mixed-title]");
-    const mixedCopy = dashboard.querySelector("[data-journey-mixed-copy]");
     let selectedHere = false;
     const steps = Object.fromEntries(
       Array.from(dashboard.querySelectorAll("[data-journey-step]")).map((step) => [step.dataset.journeyStep, step]),
@@ -2845,7 +2958,7 @@ function initDmvJourneyDashboards() {
 
     const render = () => {
       const journey = readDmvJourney();
-      selectState(journey.state);
+      selectState(routeState || journey.state);
       const option = stateSelect?.selectedOptions?.[0];
       if (!option) return;
       const state = option.value;
@@ -2854,7 +2967,7 @@ function initDmvJourneyDashboards() {
       const scoreAvailable = option.dataset.scoreAvailable !== "false";
       homeShortcuts.forEach(({ link, destination, label }) => {
         link.hidden = false;
-        if (!selectedHere && journey.state !== state) {
+        if (!selectedHere && (routeState || journey.state) !== state) {
           setStudyLink(link, destination);
           link.textContent = label;
           return;
@@ -2880,24 +2993,15 @@ function initDmvJourneyDashboards() {
       const correctToday = Number(today.correct) || 0;
       const missedToday = Math.max(answeredToday - correctToday, 0);
       const accuracyToday = answeredToday ? Math.round((correctToday / answeredToday) * 100) : 0;
-      const stateSessions = journey.sessions.filter((session) => !session.state || session.state === state);
-      const recent = stateSessions[0] || null;
+      const stateSessions = journey.sessions.filter(session =>
+        (!session?.state || session.state === state) && recentPracticeHref(session));
+      const recent = stateSessions[0];
       const mastery = getDmvMasterySummary(state);
       const baselineCount = Math.min(mastery.attempted, DMV_BASELINE_SIZE);
       const baselineComplete = baselineCount === DMV_BASELINE_SIZE;
-      const twoWeeksAgo = Date.now() - 14 * 86400000;
-      const permitPage = option.dataset.mixedPracticeUrl || "";
-      const targetRounds = stateSessions.filter((session) => (
-        permitPage && session.state === state && session.mode === "mock" &&
-        session.fullRound === true && session.practiceTargetMet === true &&
-        String(session.href || "").split(/[?#]/, 1)[0] === permitPage &&
-        Number(session.completedAt) >= twoWeeksAgo
-      )).length;
       const readyCount = checklistAvailable ? checklistCount(state) : 0;
       const checklistMarked = checklistAvailable && checkIds.length > 0 && readyCount === checkIds.length;
-      const weak = recent
-        ? recent.weak?.[0] || ""
-        : Object.entries(journey.weak).sort((a, b) => Number(b[1]) - Number(a[1]))[0]?.[0] || "";
+      const weak = recent?.weak?.[0];
 
       if (source) source.href = option.dataset.sourceUrl || source.href;
       if (answered) answered.textContent = `${answeredToday} ${answeredToday === 1 ? "question" : "questions"}`;
@@ -2918,12 +3022,8 @@ function initDmvJourneyDashboards() {
       } else {
         setStep("review", "Waiting", false, false);
       }
-      if (mixedTitle) mixedTitle.textContent = permitPage ? "Meet two mixed-practice targets" : "No full mixed practice here";
-      if (mixedCopy) mixedCopy.textContent = permitPage
-        ? "Two full sets for this state in 14 days. Older scores without a recorded round type stay in history but do not count here."
-        : "A road-sign round does not measure readiness for the full knowledge exam.";
-      setStep("passes", permitPage ? `${Math.min(targetRounds, 2)} of 2` : "Not available", targetRounds >= 2, Boolean(permitPage) && baselineComplete && targetRounds < 2 && !mastery.due);
-      const checklistNext = targetRounds >= 2 || (!permitPage && baselineComplete && !mastery.due);
+      const checklistNext = baselineComplete && !mastery.due;
+      setPlanDestination(dashboard.querySelector("[data-journey-rules]"), option.dataset.practiceUrl + "#practice");
       if (readyTitle) readyTitle.textContent = checklistAvailable ? "Mark the test-day checklist" : "Confirm your permit steps";
       const readyStatus = !checklistAvailable ? "Not tracked here"
         : checkIds.length ? `${readyCount} of ${checkIds.length}` : "Check visit list";
@@ -2936,7 +3036,7 @@ function initDmvJourneyDashboards() {
           const weakText = recent.weak?.length ? ` · review ${recent.weak.join(", ")}` : " · no missed categories";
           recentMeta.textContent = `${recent.correct} of ${recent.total} correct · ${recent.percent}%${weakText}`;
         }
-        if (recentLink) recentLink.href = recent.href || option.dataset.practiceUrl || "dmv-practice.html";
+        setPlanDestination(recentLink, recent.href);
       } else if (recentBox) {
         recentBox.hidden = true;
       }
@@ -2947,7 +3047,7 @@ function initDmvJourneyDashboards() {
         if (reviewCopy) {
           reviewCopy.textContent = `${mastery.dueItem.category || "Review topic"}: ${mastery.dueItem.prompt || "Return to the saved practice question."}`;
         }
-        if (reviewLink) reviewLink.href = mastery.dueItem.href || "road-signs-practice-test.html?focus=due#practice";
+        setPlanDestination(reviewLink, mastery.dueItem.href || "road-signs-practice-test.html?focus=due#practice");
       } else if (reviewBox) {
         reviewBox.hidden = true;
       }
@@ -2977,35 +3077,24 @@ function initDmvJourneyDashboards() {
       } else if (missedToday && weak) {
         kicker.textContent = "Best next study block";
         title.textContent = `Repair ${weak}`;
-        copy.textContent = `Use the ${stateLabel} practice path and official source to fix the rule, then retake a focused round.`;
-        setStudyLink(primary, option.dataset.practiceUrl || "dmv-practice.html");
-        primary.textContent = `Review ${stateLabel} rules`;
-      } else if (!permitPage && !checklistMarked) {
+        copy.textContent = "Try the missed category again and explain the decision before choosing an answer.";
+        const drill = new URL(recent.href, location.href);
+        drill.searchParams.set("focus", weak);
+        drill.searchParams.set("state", state);
+        setStudyLink(primary, drill.href);
+        primary.textContent = `Practice ${weak}`;
+      } else if (!checklistMarked) {
         kicker.textContent = "Use your state handbook";
         title.textContent = `Confirm ${stateLabel} exam requirements`;
-        copy.textContent = "This path includes sign practice but not a full state mixed round. Check the official handbook and confirm the documents, appointment, and rules for your test.";
+        copy.textContent = "Check the official handbook and confirm the documents, appointment, and rules for your test.";
         setStudyLink(primary, option.dataset.checklistUrl || "dmv-test-day-checklist.html");
         primary.textContent = checklistAvailable ? "Open test-day checklist" : "Open permit steps";
-      } else if (permitPage && targetRounds < 2) {
-        kicker.textContent = "Check the full practice set";
-        title.textContent = targetRounds ? "Meet the practice target once more" : "Meet the full practice target";
-        copy.textContent = "Use the full mixed practice for your state. Focused, signs-only and warm-up rounds do not count here. This is a study benchmark, not an official exam result.";
-        setStudyLink(primary, `${permitPage}?mode=mock#practice`);
-        primary.textContent = `Start ${stateLabel} mixed practice`;
-      } else if (!checklistMarked) {
-        kicker.textContent = "Move from score to test day";
-        title.textContent = `Finish the ${stateLabel} readiness checklist`;
-        copy.textContent = "You met both practice targets. Confirm the official exam rules, documents, appointment details, and arrival logistics before test day.";
-        setStudyLink(primary, option.dataset.checklistUrl || "dmv-test-day-checklist.html");
-        primary.textContent = "Continue checklist";
       } else {
         kicker.textContent = "Checklist marked";
         title.textContent = "Use one short final review";
-        copy.textContent = permitPage
-          ? "You marked the visit checklist and met the site's practice targets. Check the official source for changes; neither is an official result."
-          : "You marked the visit checklist. Use the official handbook for rules; reviewing signs alone does not establish full exam readiness.";
-        setStudyLink(primary, (permitPage ? option.dataset.practiceUrl : option.dataset.signUrl) || "dmv-practice.html");
-        primary.textContent = permitPage ? "Run final review" : "Review road signs";
+        copy.textContent = "You marked the visit checklist. Use the official handbook for rules; reviewing signs alone does not establish full exam readiness.";
+        setStudyLink(primary, option.dataset.signUrl);
+        primary.textContent = "Review road signs";
       }
     };
 
@@ -3147,6 +3236,197 @@ const DMV_STUDY_FOCUS = new Map([
   ["documents", "Documents and logistics"],
 ]);
 
+// Read only current quiz banks. Never trust saved strings as markup or destinations.
+function readSignReview(index) {
+  const groups = [];
+  const unique = new Map();
+  const mastery = readDmvMastery().items;
+  const progress = new Map();
+  let followUp = null;
+  let unavailable = false;
+  for (const round of index.rounds) {
+    const storageKey = quizMistakesKey(new URL(round.page, location.href).pathname, round.mode);
+    let entries = [];
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      if (Array.isArray(stored)) entries = stored;
+      else unavailable = true;
+    } catch {
+      unavailable = true;
+    }
+    const items = [];
+    for (const n of round.indexes) {
+      const [prompt, answer, category, key, legacy] = index.questions[n];
+      const sign = index.signs[key];
+      const id = masteryId("", prompt, answer);
+      const record = mastery[id];
+      if (!progress.has(id) && record?.state === "general" &&
+          Number.isSafeInteger(record.attempts) && record.attempts > 0 &&
+          Number.isSafeInteger(record.misses) && record.misses >= 0 && record.misses <= record.attempts &&
+          Number.isSafeInteger(record.correctStreak) && record.correctStreak >= 0 &&
+          Number.isFinite(record.dueAt) && record.dueAt > 0 && record.dueAt < 8640000000000000) {
+        progress.set(id, { record, round, sign });
+      }
+      if (progress.has(id) && record.misses > 0 && record.correctStreak > 0
+          && (!followUp || record.dueAt < followUp.dueAt)) {
+        followUp = { ...round, dueAt: record.dueAt };
+      }
+      const ids = [`image:${key}`, sign.cue, legacy, sign.previous].filter(Boolean)
+        .map(cue => JSON.stringify([id, category, cue]));
+      const match = entries.some(entry => {
+        if (typeof entry?.prompt !== "string") return false;
+        if (entry.questionId) return ids.includes(entry.questionId);
+        // A legacy prompt without an ID is usable only when unambiguous within this round.
+        return entry.prompt === prompt && entry.category === category &&
+          round.indexes.filter(i => index.questions[i][0] === prompt && index.questions[i][2] === category).length === 1;
+      });
+      if (!match) continue;
+      // Keep each mode's retry count exact, but count a shared question only once in the plan.
+      if (!unique.has(ids[0])) unique.set(ids[0], {
+        prompt, category, sign, errors: progress.get(id)?.record.misses || 1,
+      });
+      items.push(unique.get(ids[0]));
+    }
+    if (items.length) groups.push({ ...round, items });
+  }
+  groups.sort((a, b) => b.items.length - a.items.length);
+  return { groups, questions: [...unique.values()], progress: [...progress.values()], followUp, unavailable };
+}
+
+function signReviewHref(round, context, focus = "saved") {
+  const params = new URLSearchParams({ mode: round.mode, focus });
+  if (context.state) params.set("state", context.state);
+  if (DMV_STUDY_DAYS.includes(context.days)) params.set("days", context.days);
+  if (DMV_STUDY_FOCUS.has(context.focus)) params.set("planFocus", context.focus);
+  return `${round.page}?${params}#practice`;
+}
+
+function signReviewLinks(container, context) {
+  const params = new URLSearchParams();
+  if (/^[a-z-]+$/.test(context.state || "")) params.set("state", context.state);
+  if (DMV_STUDY_DAYS.includes(context.days)) params.set("days", context.days);
+  params.set("focus", DMV_STUDY_FOCUS.has(context.focus) ? context.focus : "road-signs");
+  for (const [slug, label] of [["mistake-log", "Mistake log"], ["study-plan", "Study plan"]]) {
+    const link = document.createElement("a");
+    link.href = `dmv-permit-test-${slug}.html?${params}#${slug}`;
+    link.textContent = label;
+    container.append(link);
+  }
+}
+
+function initSignReview(tool, refresh) {
+  const panel = tool.querySelector("[data-sign-review]");
+  const source = tool.querySelector("[data-sign-review-index]");
+  if (!panel || !source) return () => ({});
+  const index = JSON.parse(source.textContent);
+  const isPlan = tool.hasAttribute("data-dmv-study-plan");
+  let nextCheck;
+  let timer;
+  const refreshWhenDue = () => {
+    if (nextCheck && Date.now() >= nextCheck) refresh();
+  };
+  if (isPlan) document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshWhenDue();
+  });
+  window.addEventListener("storage", event => {
+    if (!event.key || event.key.startsWith("tdt-mistakes:") || event.key === DMV_MASTERY_STORAGE_KEY ||
+        (isPlan && [DMV_JOURNEY_STORAGE_KEY, RECENT_PRACTICE_KEY].includes(event.key))) refresh();
+  });
+  window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
+  return context => {
+    const { groups, questions, unavailable, followUp, progress } = readSignReview(index);
+    if (isPlan) {
+      clearTimeout(timer);
+      const now = Date.now();
+      nextCheck = Math.min(...progress.map(item => item.record.dueAt).filter(time => time > now));
+      if (nextCheck - now <= 7 * DAY_MS) timer = setTimeout(refreshWhenDue, nextCheck - now + 50);
+    }
+    const count = questions.length;
+    const add = (parent, tag, text) => {
+      const node = document.createElement(tag);
+      if (text) node.textContent = text;
+      parent.append(node);
+      return node;
+    };
+    panel.replaceChildren();
+    panel.hidden = isPlan && !count && !followUp && !unavailable;
+    if (panel.hidden) return { progress };
+    const title = count ? `${count} road sign ${count === 1 ? "question" : "questions"} to retry`
+      : unavailable ? "Saved questions unavailable"
+      : followUp && followUp.dueAt <= Date.now() ? "Time to check recall"
+      : "No road sign mistakes waiting";
+    add(panel, "h3", title);
+    if (unavailable) add(panel, "p", "Some saved questions could not be read in this browser. You can still practice.");
+    if (!count) {
+      if (followUp) {
+        const due = followUp.dueAt <= Date.now();
+        const when = new Date(followUp.dueAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+        add(panel, "p", due ? "Answer without notes. This round includes the questions due in this set."
+          : `Next recall check for a corrected question: ${when} (local time).`);
+        if (due) add(add(panel, "div"), "a", "Review due signs").href = signReviewHref(followUp, context, "due");
+      } else if (!unavailable) {
+        add(panel, "a", "Try the road sign quiz").href = "road-signs-practice-test.html#practice";
+      }
+      return { progress };
+    }
+    add(panel, "p", "These questions apply across states. Say what you would do before choosing an answer. A correct answer removes that question from this list.");
+    if (count < groups.reduce((sum, group) => sum + group.items.length, 0)) {
+      add(panel, "p", "Some questions appear in two rounds. Answer once correctly to clear both copies.");
+    }
+    const topics = new Map();
+    for (const { category } of questions) topics.set(category, (topics.get(category) || 0) + 1);
+    for (const group of groups) {
+      const row = add(panel, "div");
+      row.className = "sign-review-row";
+      const details = add(row, "details");
+      add(details, "summary", `${group.label} (${group.items.length})`);
+      const list = add(details, "ul");
+      for (const { prompt, sign } of group.items) {
+        const item = add(list, "li");
+        if (sign.image) {
+          const img = add(item, "img");
+          img.src = sign.image;
+          img.alt = sign.cue;
+          img.width = 66;
+          img.height = 48;
+        } else add(item, "span", sign.cue);
+        const copy = add(item, "span", prompt);
+        if (sign.lesson) {
+          const [href, label] = sign.lesson;
+          const link = add(copy, "a", label);
+          link.className = "review-lesson";
+          const target = new URL(href, location.href);
+          if (group.mode === PICTURE_REVIEW_MODE && PICTURE_REVIEW_LESSONS.some(lesson =>
+            href === lesson.page + "#" + lesson.anchor)) target.searchParams.set("review_mode", group.mode);
+          setStudyLink(link, target.href);
+        }
+      }
+      details.open = !isPlan && count <= 3;
+      const retry = add(row, "a", `Retry ${group.items.length} ${group.items.length === 1 ? "question" : "questions"}`);
+      retry.setAttribute("aria-label", `${retry.textContent} from ${group.label}`);
+      retry.href = signReviewHref(group, context);
+    }
+    // Repeated errors take precedence over a larger set of one-off misses.
+    const repeated = questions.filter(item => item.errors > 1).sort((a, b) => b.errors - a.errors)[0];
+    const topic = repeated?.category || [...topics].sort((a, b) => b[1] - a[1])[0][0];
+    const first = groups.find(group => repeated ? group.items.includes(repeated)
+      : group.items.some(item => item.category === topic));
+    const names = [...new Set(first.items.filter(item => item.category === topic).map(item => item.sign.title))];
+    return { progress, review: {
+      count, topic, misses: topics.get(topic), names, repeated,
+      href: signReviewHref(first, context), label: first.label,
+    } };
+  };
+}
+
+// Dynamic destinations replace the entire static fallback, including its default state.
+function setPlanDestination(link, href) {
+  if (!link || !href) return;
+  delete link.dataset.routeQuery;
+  delete link.dataset.routeFragment;
+  link.href = href;
+}
+
 function initDmvMistakeLogs() {
   document.querySelectorAll("[data-dmv-mistake-log]").forEach((tool) => {
     const form = tool.querySelector("[data-mistake-form]");
@@ -3215,7 +3495,11 @@ function initDmvMistakeLogs() {
 
     const reviewFor = (entry) => {
       const drill = Array.from(topicSelect?.options || []).find(option => option.value === entry.topic)?.dataset;
-      if (drill?.reviewHref) return [drill.reviewHref, drill.reviewLabel];
+      if (drill?.reviewHref) {
+        const target = new URL(drill.reviewHref, location.href);
+        if (stateSlug.test(entry.state || "")) target.searchParams.set("state", entry.state);
+        return [target.href, drill.reviewLabel];
+      }
       const state = Array.from(stateSelect?.options || []).find(option => option.value === entry.state)?.dataset;
       if (!state) return ["dmv-practice.html", "Open DMV practice"];
       const label = state.stateLabel;
@@ -3223,7 +3507,6 @@ function initDmvMistakeLogs() {
         ? [state.studySourcesUrl, `Find ${label} manuals and study sources`]
         : [state.sourceUrl, `Read the ${label} handbook`];
       if (entry.topic === "right-of-way") {
-        if (state.rightOfWayUrl) return [state.rightOfWayUrl, `Practice ${label} right-of-way rules`];
         if (state.rightOfWayCase) return [state.rightOfWayCase, `Review the ${label} right-of-way case`];
         return reading;
       }
@@ -3245,7 +3528,7 @@ function initDmvMistakeLogs() {
           ? `Open the ${label} checklist`
           : `Check ${label} permit steps`];
       }
-      if (state.mixedUrl) return [state.mixedUrl, `Open ${label} mixed practice`];
+      if (!entry.topic) return [state.practiceUrl, `Review ${label} rules`];
       return reading;
     };
 
@@ -3256,27 +3539,31 @@ function initDmvMistakeLogs() {
       if (rule) rule.textContent = option.dataset.rule || "Confirm with official source.";
       if (source) source.href = option.dataset.sourceUrl || "#";
       if (practice) {
-        [practice.href, practice.textContent] = reviewFor({ state: option.value });
+        const [href, label] = reviewFor({ state: option.value });
+        setPlanDestination(practice, href);
+        practice.textContent = label;
       }
-      if (signs) signs.href = option.dataset.signsUrl || "road-signs-practice-test.html";
+      setPlanDestination(signs, option.dataset.signsUrl);
       if (plan) {
         const planParams = new URLSearchParams({ state: option.value });
         const days = params.get("days");
         const focus = params.get("focus");
         if (DMV_STUDY_DAYS.includes(days)) planParams.set("days", days);
         if (DMV_STUDY_FOCUS.has(focus)) planParams.set("focus", focus);
-        plan.href = `dmv-permit-test-study-plan.html?${planParams}#study-plan`;
+        setPlanDestination(plan, `dmv-permit-test-study-plan.html?${planParams}#study-plan`);
       }
       if (checklist) {
-        checklist.href = option.dataset.checklistUrl;
+        setPlanDestination(checklist, option.dataset.checklistUrl);
         checklist.textContent = option.dataset.checklistLabel;
       }
     };
 
+    const renderReview = initSignReview(tool, () => render());
     const render = () => {
+      const { review } = renderReview({ state: stateSelect.value, days: params.get("days"), focus: params.get("focus") });
       if (stateAvailable()) renderLinks();
       if (saveStatus) saveStatus.hidden = storageAvailable;
-      if (totalLabel) totalLabel.textContent = storageAvailable ? "Total saved" : "Notes in this tab";
+      if (totalLabel) totalLabel.textContent = storageAvailable ? "Personal notes" : "Notes in this tab";
       if (total) total.textContent = String(entries.length);
       const option = selectedState();
       if (topLabel && option) topLabel.textContent = `Top ${option.dataset.stateLabel} weak area`;
@@ -3289,12 +3576,13 @@ function initDmvMistakeLogs() {
       if (next) {
         next.textContent = strongest
           ? `Review ${strongest[0]} before your next practice session.`
-          : "Save a mistake for this state to get a next action.";
+          : review ? "Review the saved sign questions above. Add a note for any state rule you want to remember."
+          : "Add a note about a rule you missed in this state.";
       }
 
       if (!list) return;
       if (!entries.length) {
-        list.innerHTML = "<p>No saved mistakes yet. Add one missed question or weak topic above.</p>";
+        list.innerHTML = "<p>No personal notes yet. Add a note above to remember a rule.</p>";
         return;
       }
 
@@ -3391,6 +3679,87 @@ function initDmvMistakeLogs() {
   });
 }
 
+// Only completed, unfiltered attempts at the same 10 questions are comparable.
+function signBaselineResults(href) {
+  const [latest, previous] = readDmvJourney().sessions.filter(row =>
+    row?.fullRound === true && row.mode === "road-signs-starter" && row.href === href &&
+    row.total === 10 && Number.isInteger(row.correct) && row.correct >= 0 && row.correct <= 10);
+  const draft = readUnfinishedPractice(href, RECENT_PRACTICE_KEY)?.progress;
+  const partial = draft?.total === 10 && Number.isInteger(draft.answered) &&
+    draft.answered > 0 && draft.answered < 10 && draft.draft.scope === href &&
+    draft.draft.picks?.length === draft.answered;
+  const summary = partial ? `${draft.answered} of 10 answered` : latest ? `${latest.correct}/10 correct` : "Ready to start";
+  let note = "Compare the same 10 questions over time. This is a practice score.";
+  if (partial) note = latest ? `Last completed round: ${latest.correct}/10. Finish to compare.` : "Finish the round to see your score.";
+  else if (previous) note = `Previous round: ${previous.correct}/10 on the same questions.`;
+  return { summary, note, latest, previous, resume: partial ? recentPracticeHref(draft) : "" };
+}
+
+function adaptSignPlan(steps, results, review, progress, context, stateGuide) {
+  const { latest, previous, resume } = results;
+  const [dayOne, practice] = steps;
+  const spacedReview = steps.length > 4 ? steps[2] : null;
+  const [checklist] = dayOne[4];
+  if (resume) {
+    dayOne.splice(2, 3, "Finish your 10-sign round",
+      `${results.summary}. Continue where you left off, then check your appointment and documents.`,
+      [[resume, "Resume 10-sign round"], checklist]);
+  } else if (latest) {
+    dayOne.splice(2, 3, "Baseline complete",
+      `You answered ${latest.correct} of 10 correctly. ${results.note} Check your appointment and documents.`, [checklist]);
+  }
+
+  if (latest && previous && latest.correct < previous.correct) {
+    const recheck = steps.length === 3 ? steps.at(-1) : steps.at(-2);
+    recheck[2] = "Check what changed before retesting";
+    recheck[3] = `Your last two complete rounds went from ${previous.correct}/10 to ${latest.correct}/10. Explain a missed sign without looking at the choices. ${recheck[3]}`;
+  }
+  if (review) {
+    const repeated = review.repeated;
+    if (!repeated) return null;
+    const name = repeated.sign.title;
+    practice[2] = `Look again at ${name}`;
+    practice[3] = `Start with ${name}. Describe the shape and symbol before choosing an answer. Explain why the closest alternative would lead to a different action.`;
+    return { focus: name, reason: `You missed this question ${repeated.errors === 2 ? "twice" : `${repeated.errors} times`}. Start there on your next try.` };
+  }
+
+  const now = Date.now();
+  const due = progress.filter(item => isDmvReviewDue(item.record, now))
+    .sort(compareDueSigns);
+  const waiting = progress.filter(item => item.record.correctStreak === 1)
+    .sort((a, b) => a.record.dueAt - b.record.dueAt);
+  const weekly = progress.filter(item => item.record.correctStreak >= 2).length;
+  if (spacedReview && progress.length) {
+    spacedReview[4] = [stateGuide, ...spacedReview[4]];
+    spacedReview[3] = "Revisit the plan on two different days. Take the recall check when it opens. If nothing is due, explain a state rule from memory and verify it in the manual.";
+  }
+  if (due.length) {
+    const first = due[0];
+    const action = [signReviewHref(first.round, context, "due"), "Practice due questions"];
+    practice.splice(2, 3, "Check recall before adding questions",
+      `Try ${first.sign.title} without notes. Finish the due questions in this round, then return here for the next set.`, [action]);
+    return { focus: "Recall check due", reason: `${due.length} sign ${due.length === 1 ? "question is" : "questions are"} due across your practice sets.` };
+  }
+
+  if (waiting.length) {
+    const { sign, record } = waiting[0];
+    const when = new Date(record.dueAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+    practice.splice(2, 3, "Leave a gap before the next recall check",
+      `Give ${sign.title} a break. Work on a state rule now, then return after ${when} (local time). An immediate repeat does not count as delayed recall.`,
+      [stateGuide]);
+    return { focus: "Recall check scheduled", reason: `${waiting.length} awaiting a later check · ${weekly} on weekly review` };
+  }
+
+  if (weekly) {
+    const improved = previous && latest.correct > previous.correct;
+    practice.splice(2, 3, "Apply the rule in a different situation",
+      `${improved ? "Your score rose on the same questions. " : ""}Choose one sign you recalled. Change the road layout or traffic conditions and explain whether your action would change. Verify your reasoning in the state guide.`,
+      [stateGuide]);
+    return { focus: "Apply what you recalled", reason: `${weekly} sign ${weekly === 1 ? "question has" : "questions have"} reached weekly review.` };
+  }
+  return null;
+}
+
 function initDmvStudyPlanners() {
   document.querySelectorAll("[data-dmv-study-plan]").forEach((planner) => {
     const stateSelect = planner.querySelector("[data-study-state]");
@@ -3408,13 +3777,13 @@ function initDmvStudyPlanners() {
     const planList = planner.querySelector("[data-study-plan-list]");
 
     const baselineHref = planner.dataset.studyBaselineHref;
+    const baseline = planner.querySelector("[data-study-baseline]");
+    const baselineNote = planner.querySelector("[data-study-baseline-note]");
+    const reason = planner.querySelector("[data-study-reason]");
+    const defaultReason = reason?.textContent;
     const stateAvailable = prepareDmvStateComparison(planner, stateSelect);
 
-    const setLink = (element, href) => {
-      if (element && href) element.href = href;
-    };
-
-    const buildSteps = (days, weak, state, data) => {
+    const buildSteps = (days, weak, state, data, review) => {
       const logParams = new URLSearchParams({ state, days, focus: weak });
       const logHref = `dmv-permit-test-mistake-log.html?${logParams}#mistake-log`;
       const repeatLink = [baselineHref, "Repeat the 10-sign baseline"];
@@ -3425,7 +3794,7 @@ function initDmvStudyPlanners() {
         ? "Open test-day checklist" : `Open ${data.checklistLabel.toLowerCase()}`];
       const readingLink = data.studySourcesUrl
         ? [data.studySourcesUrl, "Find the official study material"]
-        : [data.sourceUrl, "Check the official state source"];
+        : [data.practiceUrl, "Check a state rule"];
       const recheckStart = days === 3 ? 3 : days - 2;
       const focusEnd = days >= 14 ? 5 : recheckStart - 1;
       const signCheck = data.signTotal
@@ -3433,35 +3802,44 @@ function initDmvStudyPlanners() {
         : "";
       const assignments = {
         mixed: ["Pick one repeated mistake", "If you missed a sign, name it and state the action. If you missed a rule, write the situation and what you should do. Re-answer that item before starting a new set.", logHref, "Record a missed item"],
-        "road-signs": ["Recall signs before reading labels", "Name each slow sign and say the driver action before revealing the explanation. Group two similar signs, then explain the difference without looking.", data.signsUrl, "Practice road signs"],
+        "road-signs": ["Recall signs before reading labels", "Name each slow sign and say the driver action before revealing the explanation. Group two similar signs, then explain the difference without looking.", PICTURE_PRACTICE_PAGE + "#practice", "Practice road signs"],
         rules: ["Explain the rule you missed", "Write one missed rule as a situation and an action, then check it in the state source. Change one detail and decide whether your action stays the same.", logHref, "Record a missed rule"],
         score: ["Compare like with like", "Write down correct answers and question count. Compare only practice rounds of the same length and scope. A sign-only score is not a full knowledge-test result.", ...checkLink],
         documents: ["Resolve one missing item", "For any missing ID, residency proof or other requirement, check which substitutes the agency accepts and who must attend. Resolve it before the last day.", ...(data.checklistAvailable === "true" ? [data.sourceUrl, "Open official source"] : checklistLink)],
       };
       const [title, body, href, cta] = assignments[weak] || assignments.mixed;
+      const retry = review ? [review.href, `Retry misses in ${review.label}`] : null;
+      const focusTask = review ? [
+        `Work on ${review.topic.toLowerCase()} first`,
+        `Start with ${review.names.slice(0, 2).join(" and ")}. Cover the choices, name the visual clue and say what you would do. Then retry the questions you missed.`,
+        [retry, [logHref, "View mistake log"]],
+      ] : [title, body, [[href, cta]]];
       const steps = [
         [1, 1, "Check logistics and take a baseline", "Check the appointment and required documents first. Then take the 10-question sign baseline and write down one mistake you can explain after reading the feedback.", [checklistLink, [baselineHref, "Start 10 sign questions"]]],
-        [2, focusEnd, title, body, [[href, cta]]],
+        [2, focusEnd, ...focusTask],
       ];
       if (focusEnd + 1 < recheckStart) {
-        steps.push([focusEnd + 1, recheckStart - 1, "Recall again after a break", "On two separate study days, re-answer saved mistakes without notes. Keep any item you still miss or cannot explain on your short review list.", [[logHref, "Open mistake log"]]]);
+        steps.push([focusEnd + 1, recheckStart - 1, "Recall again after a break", "On two separate study days, re-answer saved mistakes without notes. Keep any item you still miss or cannot explain on your short review list.", [...(retry ? [retry] : []), [logHref, "Open mistake log"]]]);
       }
       if (days > 3) {
-        steps.push(data.mixedPracticeUrl
-          ? [recheckStart, days - 1, "Recheck the score before test day", `Repeat the same 10 signs to check recall. For broader practice, record the mixed score separately. Apply the official rule only when the length and sections match the official format.${signCheck}`, [repeatLink, [data.mixedPracticeUrl, "Open mixed practice"], checkLink]]
-          : [recheckStart, days - 1, "Recheck rules and signs separately", "This site has no full mixed practice set for this state. Explain one driving rule using the official study material, then repeat the same 10 signs from day one. Compare the two sign scores as recall, not as readiness for a full exam.", [repeatLink, readingLink]]);
+        steps.push([recheckStart, days - 1, "Recheck rules and signs separately",
+          `Repeat the same 10 signs to check recall. Explain a state rule before revealing the answer in the guide. Keep the guide self-check separate from your quiz score.${signCheck}`,
+          [repeatLink, readingLink, ...(data.scoreUrl ? [checkLink] : [])]]);
       }
       const finalReview = days === 3
         ? `Repeat the same 10 signs from day one to check recall. Check the official rule separately.${signCheck} Then confirm documents, appointment and arrival details.`
         : "Review only the items you still miss. Confirm documents, appointment and arrival details instead of starting another long session.";
       const finalLinks = days === 3
-        ? [repeatLink, ...(data.mixedPracticeUrl ? [checkLink] : [[data.sourceUrl, "Check the official state source"]]), checklistLink]
+        ? [repeatLink, ...(data.scoreUrl ? [checkLink] : [[data.sourceUrl, "Check the official state source"]]), checklistLink]
         : [checklistLink];
       steps.push([days, days, "Close the remaining gaps", finalReview, finalLinks]);
       return steps;
     };
 
+    const renderReview = initSignReview(planner, () => render());
     const render = () => {
+      const context = { state: stateSelect.value, days: daysSelect.value, focus: weakSelect.value };
+      const { review, progress = [] } = renderReview(context);
       if (!stateAvailable()) return;
       const selected = stateSelect?.selectedOptions?.[0];
       if (!selected || !planList) return;
@@ -3473,23 +3851,41 @@ function initDmvStudyPlanners() {
       if (checkpoint) checkpoint.textContent = `Day ${days}: ${selected.dataset.checklistAvailable === "true"
         ? "final checklist" : selected.dataset.checklistLabel.toLowerCase()}`;
 
-      setLink(source, selected.dataset.sourceUrl);
-      setLink(practice, selected.dataset.mixedPracticeUrl);
-      if (practice) practice.hidden = !selected.dataset.mixedPracticeUrl;
-      setLink(signs, selected.dataset.signsUrl);
-      setLink(checklist, selected.dataset.checklistUrl);
+      setPlanDestination(source, selected.dataset.sourceUrl);
+      // The consolidated guides offer self-checks, not a scored mixed exam.
+      const statePractice = [selected.dataset.practiceUrl, "Study state rules"];
+      setPlanDestination(practice, statePractice[0]);
+      setPlanDestination(signs, PICTURE_PRACTICE_PAGE + "#practice");
+      setPlanDestination(checklist, selected.dataset.checklistUrl);
       if (checklist) checklist.textContent = selected.dataset.checklistLabel;
       if (score) {
         score.hidden = !selected.dataset.scoreUrl;
         if (score.hidden) score.removeAttribute("href");
-        else setLink(score, selected.dataset.scoreUrl);
+        else setPlanDestination(score, selected.dataset.scoreUrl);
       }
       annotateDmvStateLink(practice, selected, "practice");
       annotateDmvStateLink(signs, selected, "road_signs");
       annotateDmvStateLink(checklist, selected, selected.dataset.checklistAvailable === "true" ? "checklist" : "permit_steps");
       annotateDmvStateLink(score, selected, "score");
 
-      const steps = buildSteps(days, weak, selected.value, selected.dataset);
+      const adapt = ["mixed", "road-signs"].includes(weak);
+      const priority = adapt ? review : null;
+      if (priority && focus) focus.textContent = `${priority.topic} (${priority.misses} of ${priority.count} missed)`;
+      const steps = buildSteps(days, weak, selected.value, selected.dataset, priority);
+      const results = signBaselineResults(baselineHref);
+      if (baseline) baseline.textContent = results.summary;
+      if (baselineNote) baselineNote.textContent = results.note;
+      if (reason) reason.textContent = priority
+        ? `Start with ${priority.names.slice(0, 2).join(" and ")}. Recheck the signs you miss before moving on.`
+        : defaultReason;
+      if (adapt) {
+        const assignment = adaptSignPlan(steps, results, priority, progress, context,
+          statePractice);
+        if (assignment) {
+          if (focus) focus.textContent = assignment.focus;
+          if (reason) reason.textContent = assignment.reason;
+        }
+      }
       planList.replaceChildren();
       steps.forEach(([start, end, stepTitle, stepBody, actions]) => {
         const item = document.createElement("li");
@@ -3506,6 +3902,13 @@ function initDmvStudyPlanners() {
         actions.forEach(([href, cta]) => {
           const link = document.createElement("a");
           link.href = href;
+          if (href === baselineHref || href === results.resume) {
+            const target = new URL(link.href);
+            target.searchParams.set("state", selected.value);
+            target.searchParams.set("days", String(days));
+            target.searchParams.set("planFocus", weak);
+            link.href = target.href;
+          }
           link.textContent = cta;
           links.append(link);
         });
@@ -3552,7 +3955,7 @@ function prepareDmvStateComparison(widget, stateSelect) {
         const label = guide.dataset.label;
         const link = alternative.querySelector("[data-dmv-state-guide-link]");
         alternative.querySelector("h3").textContent = `${label} permit steps`;
-        link.href = guide.dataset.permitStepsUrl;
+        setPlanDestination(link, guide.dataset.permitStepsUrl);
         link.textContent = `Open ${label} permit steps`;
       }
     }
@@ -3664,8 +4067,6 @@ function initDmvScoreCalculators() {
     const percent = widget.querySelector("[data-score-percent]");
     const status = widget.querySelector("[data-score-status]");
     const message = widget.querySelector("[data-score-message]");
-    const mixedResult = widget.querySelector("[data-score-mixed-result]");
-    const mixedMessage = widget.querySelector("[data-score-mixed-message]");
     const nextStep = widget.querySelector("[data-score-next]");
     const nextTitle = widget.querySelector("[data-score-next-title]");
     const nextCopy = widget.querySelector("[data-score-next-copy]");
@@ -3689,7 +4090,6 @@ function initDmvScoreCalculators() {
     const renderScore = () => {
       const option = currentOption();
       if (!option) return;
-      if (mixedResult) mixedResult.hidden = true;
       const total = Number(totalInput?.value);
       const correct = Number(correctInput?.value);
       const validTotal = totalInput?.value.trim() !== "" && Number.isInteger(total) && total >= 1 && total <= 100;
@@ -3822,78 +4222,56 @@ function initDmvScoreCalculators() {
           message.textContent += " This is scaled to your practice length, not an official-format score.";
         }
       }
-      const mixedNeeded = Number(option.dataset.mixedCorrect);
-      const matchingMixedLength = mixedNeeded > 0 && total === Number(option.dataset.mixedQuestions);
-      const mixedGap = mixedNeeded - correct;
-      const metMixedGoal = matchingMixedLength && mixedGap <= 0;
-      if (mixedResult && mixedMessage && scoreChecked && matchingMixedLength && !signOnly) {
-        const result = mixedGap > 0
-          ? `${mixedGap} more correct answer${mixedGap === 1 ? "" : "s"} to reach it`
-          : "goal met";
-        mixedMessage.textContent = `If you took our full mixed set, its practice goal is ${mixedNeeded}/${total}: ${result}. This does not establish whether you would pass the official test.`;
-        mixedResult.hidden = false;
-      }
       if (nextStep) nextStep.hidden = !scoreChecked;
       if (nextTitle && nextCopy && nextLink) {
         const stateName = option.dataset.state || option.textContent.trim();
         const needsPractice = belowMinimum || outcome !== "target_met";
-        const hasMixed = Boolean(option.dataset.mixedPracticeUrl);
         const hasPermitGuide = option.dataset.testDayIsPermitGuide === "true";
         let nextPath = needsPractice ? "practice" : "checklist";
         nextTitle.textContent = needsPractice
-          ? hasMixed ? `Review and retake ${stateName} mixed practice` : `Review ${stateName} rules and signs separately`
+          ? `Review ${stateName} rules and signs separately`
           : hasPermitGuide ? `Review the ${stateName} permit steps` : "Turn this result into a final readiness check";
         nextCopy.textContent = needsPractice
-          ? hasMixed
-            ? "Take the mixed set and record both correct answers and total questions before comparing a new result."
-            : "The link below is road-sign practice, not a full knowledge test. Use the official source to review the rest of the exam."
+          ? "Use the sign self-check for visual decisions and the official handbook for the rest of the exam."
           : hasPermitGuide ? "A practice result is not an official pass or a permit. Check the required steps before your visit."
             : "Review the official source and test-day details before relying on one practice score.";
+        delete nextLink.dataset.routeFragment;
+        delete nextLink.dataset.routeQuery;
         nextLink.href = needsPractice
           ? option.dataset.practiceUrl || nextLink.href
           : option.dataset.checklistUrl || nextLink.href;
         nextLink.textContent = needsPractice
-          ? (hasMixed ? `Open ${stateName} mixed practice` : "Open road-sign practice")
+          ? "Open road-sign practice"
           : hasPermitGuide && option.dataset.testDayLabel ? option.dataset.testDayLabel : "Open test-day checklist";
         if (belowMinimum) {
           nextTitle.textContent = `Try a longer ${stateName} practice round`;
           nextCopy.textContent = `A round below ${minimum} questions is not a full knowledge test. Use a longer set before comparing your preparation with the written test.`;
-          if (!hasMixed && option.dataset.officialPracticeUrl) {
+          if (option.dataset.officialPracticeUrl) {
             nextCopy.textContent = `A round below ${minimum} questions is not a full knowledge test. Use the official study questions to cover road rules and signs.`;
             nextLink.href = option.dataset.officialPracticeUrl;
             nextLink.textContent = `Open ${stateName} study questions`;
           }
-        } else if (gap && officialLength && !hasMixed && !separateRule && option.dataset.officialPracticeUrl) {
+        } else if (gap && officialLength && !separateRule && option.dataset.officialPracticeUrl) {
           nextTitle.textContent = `Practice ${stateName} rules and signs next`;
           nextCopy.textContent = "Use the agency's sample to review driving rules and road signs. This is study practice, not an official retake.";
           nextLink.href = option.dataset.officialPracticeUrl;
           nextLink.textContent = `Open ${option.dataset.agency} sample practice`;
         } else if (scaledLength) {
           nextTitle.textContent = primaryTopic ? `Practice ${primaryTopic} in the state format` : "Compare with the state test format";
-          if (hasMixed && !metMixedGoal) {
-            nextCopy.textContent = `This round does not match the ${fixedLength}-question format. Use mixed practice to cover both rules and signs; keep its score separate from the official rule.`;
-            nextLink.href = option.dataset.mixedPracticeUrl;
-            nextLink.textContent = `Open ${stateName} mixed practice`;
-          } else {
-            const sample = option.dataset.officialPracticeUrl;
-            nextCopy.textContent = primaryTopic
-              ? `Review ${primaryTopic} with the state material. This round cannot check the separate road-sign requirement.`
-              : `This round does not match the ${fixedLength}-question format. Check the state guidance before treating it as evidence of readiness.`;
-            nextLink.href = sample || option.dataset.sourceUrl;
-            nextLink.textContent = sample ? `Open ${option.dataset.agency} sample practice` : `Check ${stateName} test information`;
-          }
+          const sample = option.dataset.officialPracticeUrl;
+          nextCopy.textContent = primaryTopic
+            ? `Review ${primaryTopic} with the state material. This round cannot check the separate road-sign requirement.`
+            : `This round does not match the ${fixedLength}-question format. Check the state guidance before treating it as evidence of readiness.`;
+          nextLink.href = sample || option.dataset.sourceUrl;
+          nextLink.textContent = sample ? `Open ${option.dataset.agency} sample practice` : `Check ${stateName} test information`;
           nextPath = "practice";
-        }
-        if ((needsPractice || scaledLength) && !belowMinimum && metMixedGoal) {
-          nextTitle.textContent = "Review the official rule before your next round";
-          nextCopy.textContent = "If this was our mixed set, you already met its practice goal. Check the official test format and passing requirements separately.";
         }
         if (checkSection && sectionGap > 0) {
           nextTitle.textContent = "Review the road signs you missed";
           nextCopy.textContent = gap
             ? `The ${primaryTopic || "overall"} score also needs work. Raising it will not replace the separate sign requirement.`
             : "Use sign practice to learn the images and their meanings. This drill is not the official scoring section.";
-          nextLink.href = signsIncluded ? `${option.dataset.signUrl}#practice` : option.dataset.signUrl;
+          nextLink.href = option.dataset.signUrl;
           nextLink.textContent = `Open ${stateName} road-sign practice`;
           nextPath = "road_signs";
         } else if (checkSection && option.dataset.officialPracticeUrl && (gap || signOnly)) {
@@ -3953,12 +4331,12 @@ function initDmvScoreCalculators() {
         source.textContent = option.dataset.sourceLabel || "Official source";
       }
       if (practice) {
-        practice.href = option.dataset.practiceUrl || practice.href;
-        practice.textContent = option.dataset.mixedPracticeUrl ? "Mixed practice" : "Road-sign practice";
+        setPlanDestination(practice, option.dataset.practiceUrl);
+        practice.textContent = "Road-sign practice";
         annotateDmvStateLink(practice, option, "practice");
       }
       if (testDayLink) {
-        testDayLink.href = option.dataset.checklistUrl || testDayLink.href;
+        setPlanDestination(testDayLink, option.dataset.checklistUrl);
         testDayLink.textContent = option.dataset.testDayLabel || "Test-day checklist";
         annotateDmvStateLink(testDayLink, option, "checklist");
       }
@@ -4084,7 +4462,15 @@ function initDmvChecklists() {
       }
       applyMarks(items, marks);
     };
+    const rememberChecklistState = () => {
+      try {
+        window.localStorage.setItem(lastStateKey, stateSelect.value);
+      } catch {
+        // The current route works without storage.
+      }
+    };
     const changeMark = (key, items, item) => {
+      rememberChecklistState();
       const marks = readMarks(key);
       if (item.checked) marks.add(item.value);
       else marks.delete(item.value);
@@ -4252,11 +4638,6 @@ function initDmvChecklists() {
     const updateState = () => {
       const option = selectedOption();
       if (!option) return;
-      try {
-        window.localStorage.setItem(lastStateKey, option.value);
-      } catch (error) {
-        // Ignore storage errors; the selected state still updates on the page.
-      }
       if (manualLabel) manualLabel.textContent = option.dataset.manualLabel || "Official state source";
       if (examFormat) examFormat.textContent = option.dataset.format || "";
       if (focusArea) focusArea.textContent = option.dataset.focus ? `Review focus: ${option.dataset.focus}` : "";
@@ -4266,19 +4647,19 @@ function initDmvChecklists() {
       if (retakeHint) retakeHint.textContent = option.dataset.retake || "Know what happens if you need another attempt.";
       if (manualLink) manualLink.href = option.dataset.manualUrl || "#";
       if (scoreLink) {
-        const target = new URL(scoreLink.href);
+        const target = studyLinkTarget(scoreLink);
         target.searchParams.set("state", option.value);
-        scoreLink.href = target.href;
+        setPlanDestination(scoreLink, target.href);
       }
       if (permitLink) {
-        permitLink.hidden = !option.dataset.mixedPracticeUrl;
-        if (option.dataset.mixedPracticeUrl) {
-          permitLink.href = option.dataset.mixedPracticeUrl;
+        permitLink.hidden = !option.dataset.practiceUrl;
+        if (option.dataset.practiceUrl) {
+          setPlanDestination(permitLink, option.dataset.practiceUrl);
           annotateDmvStateLink(permitLink, option, "practice");
         }
       }
       if (signLink) {
-        signLink.href = option.dataset.signUrl || signLink.href;
+        setPlanDestination(signLink, option.dataset.signUrl);
         annotateDmvStateLink(signLink, option, "road_signs");
       }
       refreshMarks();
@@ -4297,7 +4678,10 @@ function initDmvChecklists() {
       if (event.persisted) refreshMarks();
     });
 
-    stateSelect?.addEventListener("change", updateState);
+    stateSelect?.addEventListener("change", () => {
+      rememberChecklistState();
+      updateState();
+    });
     checks.forEach((check) => {
       check.addEventListener("change", () => {
         changeMark(storageKey(), checks, check);
@@ -4399,11 +4783,11 @@ function initDmvChecklists() {
 
     const requested = normalizeDmvState(new URLSearchParams(window.location.search).get("state"));
     const hasUrlState = setStateIfAvailable(requested);
-
+    let hasSavedState = false;
     try {
-      const lastState = window.localStorage.getItem(lastStateKey);
+      const lastState = window.localStorage.getItem(lastStateKey) || readDmvJourney().state;
       if (!hasUrlState) {
-        setStateIfAvailable(lastState);
+        hasSavedState = setStateIfAvailable(lastState);
       }
     } catch (error) {
       // Ignore storage issues and use the default state.
@@ -4424,12 +4808,21 @@ function initDmvChecklists() {
         const label = guide.dataset.label;
         alternative.querySelector("h3").textContent = `${label} permit steps`;
         const link = alternative.querySelector("[data-dmv-checklist-guide-link]");
-        link.href = guide.dataset.permitStepsUrl;
+        setPlanDestination(link, guide.dataset.permitStepsUrl);
         link.textContent = `Open ${label} permit steps`;
       }
       fallbacks.forEach(panel => { panel.hidden = true; });
       alternative.hidden = false;
-      alternative.querySelector("[data-dmv-checklist-open-saved]")?.addEventListener("click", () => {
+      const previous = selectedOption();
+      stateSelect.selectedIndex = -1;
+      const openSaved = alternative.querySelector("[data-dmv-checklist-open-saved]");
+      if (!openSaved) return;
+      openSaved.hidden = !hasSavedState;
+      if (!hasSavedState) return;
+      openSaved.textContent = `Open saved ${previous.textContent.trim()} checklist`;
+      openSaved.addEventListener("click", () => {
+        stateSelect.value = previous.value;
+        changeStudyState(previous.value);
         openSavedChecklist();
         stateSelect.focus();
       }, { once: true });
@@ -5413,6 +5806,7 @@ function initSatAugustReadiness() {
   });
 }
 
+initStudyNavigation();
 initAnalyticsEvents();
 initPrintableResources();
 initCountdowns();

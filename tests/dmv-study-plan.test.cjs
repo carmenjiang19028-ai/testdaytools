@@ -211,7 +211,10 @@ test("unlisted state leaves the plan and log blank until a listed state is chose
     assert.equal(await page.locator("[data-study-state]").inputValue(), "");
     assert.equal(await page.locator("[data-study-rule]").isVisible(), false);
     assert.equal(await page.locator("[data-study-plan-list]").isVisible(), false);
-    assert.equal(await page.getByRole("link", { name: "Browse state permit guides" }).getAttribute("href"), "dmv-practice.html#state-paths");
+    // The build stores the canonical href and the navigation fragment separately.
+    const guides = page.getByRole("link", { name: "Browse state permit guides" });
+    assert.equal(await guides.getAttribute("href"), "https://testdaytools.com/dmv-practice.html");
+    assert.equal(await guides.getAttribute("data-route-fragment"), "state-paths");
     assert.equal(await page.locator("[data-study-days]").inputValue(), "7");
     assert.equal(await page.locator("[data-study-weak]").inputValue(), "mixed");
     await page.goto(pathToFileURL(path.resolve(__dirname, "../dmv-permit-test-mistake-log.html")).href +

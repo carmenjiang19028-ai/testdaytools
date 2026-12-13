@@ -213,7 +213,7 @@
   "california-dmv-road-signs-practice": {
     "id": "california-curb-decisions",
     "heading": "California: choose a curb for the stop you need",
-    "intro": "Read beyond the paint. Decide what you are doing, how long you need, and whether you are allowed in the space. These original cases are separate from the scored curb checkpoint.",
+    "intro": "Read beyond the paint. Decide what you are doing, how long you need, and whether you are allowed in the space.",
     "examples": [
       {
         "title": "A passenger pickup turns into a wait",
@@ -252,7 +252,7 @@
   "illinois-dmv-road-signs-practice": {
     "id": "illinois-work-zone-speed",
     "heading": "Illinois: when does the work-zone speed limit apply?",
-    "intro": "The school-zone cases ask you to check the time and whether children are near traffic. Do not carry those conditions over to a posted Illinois work-zone limit. These original cases do not affect the image quiz score.",
+    "intro": "The school-zone cases ask you to check the time and whether children are near traffic. Do not carry those conditions over to a posted Illinois work-zone limit.",
     "examples": [
       {
         "title": "The crew is gone, but the limit stays",

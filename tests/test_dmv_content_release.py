@@ -104,7 +104,11 @@ class DMVContentRelease(unittest.TestCase):
                 page = Page(text)
                 self.assertEqual(page.questions, ["state"] * 10 + ["sign"] * 10)
                 self.assertEqual(text.count("<strong>Answer:</strong>"), 20)
-                self.assertEqual(text.count("<strong>Manual:</strong>"), 20)
+                self.assertEqual(text.count("<strong>Manual:</strong>"), 14)
+                self.assertEqual(text.count("<strong>Source:</strong>"), 6)
+                for pair in guide["signPractice"]["pairs"]:
+                    self.assertEqual(len(pair["cases"]), 2)
+                    self.assertIn(build.esc(pair["url"]), text)
                 self.assertEqual(text.count("Last updated:"), 1)
                 self.assertIn("Checked against:", text)
                 self.assertGreaterEqual(len(guide["rules"]), 5)

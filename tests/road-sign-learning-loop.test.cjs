@@ -7,6 +7,26 @@ const { chromium } = require('playwright');
 let browser;
 before(async () => { browser = await chromium.launch({ channel: 'chrome', headless: true }); });
 after(async () => { await browser.close(); });
+// Cross-page links use the published canonical URL. With scripts disabled,
+// the destination provides a native section index instead of applying route data.
+const site = 'https://testdaytools.com';
+async function localSite(context) {
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== site) return route.abort();
+    return route.fulfill({ path: path.join(__dirname, '..', url.pathname) });
+  });
+  return context.newPage();
+}
+
+async function followLesson(page, link, anchor) {
+  assert.equal(await link.getAttribute('data-route-fragment'), anchor);
+  await link.press('Enter');
+  await page.waitForURL(site + '/road-sign-learning-loop.html');
+  await page.locator('.lesson-index a[href="#' + anchor + '"]').press('Enter');
+  await page.waitForURL(url => url.hash === '#' + anchor);
+}
+
 async function open(width, concept = '', seed, returnParams = {}) {
   const context = await browser.newContext({ viewport: { width, height: 850 } });
   await context.route(/^https?:/, route => route.abort());
@@ -89,11 +109,9 @@ for (const width of [320, 1280]) {
   test(`${width}px: printed-reference users can compare road direction and obstacle side without scripts`, async () => {
     const context = await browser.newContext({ viewport: { width, height: 850 }, javaScriptEnabled: false });
     try {
-      await context.route(/^https?:/, route => route.abort());
-      const page = await context.newPage();
-      await page.goto(pathToFileURL(path.resolve('dmv-road-signs-cheat-sheet.html')).href);
-      await page.getByRole('link', { name: 'Compare ONE WAY and KEEP RIGHT', exact: true }).press('Enter');
-      await page.waitForURL(url => url.hash === '#direction-sign-comparison');
+      const page = await localSite(context);
+      await page.goto(site + '/dmv-road-signs-cheat-sheet.html');
+      await followLesson(page, page.getByRole('link', { name: 'Compare ONE WAY and KEEP RIGHT', exact: true }), 'direction-sign-comparison');
       const section = page.locator('#direction-sign-comparison');
       const signs = section.locator('img');
       assert.deepEqual(await signs.evaluateAll(images => images.map(img => [img.src.split('/').pop(), img.naturalWidth > 0])), [
@@ -110,7 +128,8 @@ for (const width of [320, 1280]) {
       assert.match(await island.locator('p').innerText(), /right of the island.*lane ahead/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
       const practice = section.getByRole('link', { name: 'Practice the lane and direction signs' });
-      assert.match(await practice.getAttribute('href'), /mode=regulatory-signs-core&focus=Lane\+and\+direction\+signs/);
+      assert.equal(await practice.getAttribute('href'), site + '/regulatory-traffic-signs-practice-test.html');
+      assert.equal(await practice.getAttribute('data-route-query'), 'mode=regulatory-signs-core&focus=Lane+and+direction+signs');
       const sourceLinks = await section.locator('.contrast-source a').evaluateAll(links =>
         links.map(link => [link.textContent, link.getAttribute('href')]));
       const chapter = 'https://mutcd.fhwa.dot.gov/pdfs/11th_Editionr1/Chapter2br1.pdf';
@@ -132,11 +151,9 @@ for (const width of [320, 1280]) {
   test(`${width}px: the printed reference leads to both Deer Crossing decisions without scripts`, async () => {
     const context = await browser.newContext({ viewport: { width, height: 850 }, javaScriptEnabled: false });
     try {
-      await context.route(/^https?:/, route => route.abort());
-      const page = await context.newPage();
-      await page.goto(pathToFileURL(path.resolve('dmv-road-signs-cheat-sheet.html')).href);
-      await page.getByRole('link', { name: 'Decide what to do at a Deer Crossing sign', exact: true }).press('Enter');
-      await page.waitForURL(url => url.hash === '#deer-warning-decisions');
+      const page = await localSite(context);
+      await page.goto(site + '/dmv-road-signs-cheat-sheet.html');
+      await followLesson(page, page.getByRole('link', { name: 'Decide what to do at a Deer Crossing sign', exact: true }), 'deer-warning-decisions');
       const lesson = page.locator('#deer-warning-decisions');
       const picture = lesson.locator('img');
       assert.match(await picture.getAttribute('src'), /deer-crossing-road-sign\.svg$/);
@@ -151,7 +168,9 @@ for (const width of [320, 1280]) {
       assert.equal(await lesson.locator('details[open]').count(), 2);
       assert.match(await lesson.locator('details[open]').last().innerText(), /another deer may follow the first/);
       const drill = lesson.getByRole('link', { name: 'Practice warning signs', exact: true });
-      assert.equal(await drill.getAttribute('href'), 'road-signs-practice-test.html?mode=road-signs-core&focus=sheet-warning#practice');
+      assert.equal(await drill.getAttribute('href'), site + '/road-signs-practice-test.html');
+      assert.equal(await drill.getAttribute('data-route-query'), 'mode=road-signs-core&focus=sheet-warning');
+      assert.equal(await drill.getAttribute('data-route-fragment'), 'practice');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       if (process.env.VERIFY_SCREENSHOTS_DIR) {
         fs.mkdirSync(process.env.VERIFY_SCREENSHOTS_DIR, { recursive: true });
@@ -530,15 +549,13 @@ for (const width of [320, 390, 1280]) {
   test(`${width}px: study entrances reach the two speed sign decisions without JavaScript`, async () => {
     const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width, height: 850 } });
     try {
-      await context.route(/^https?:/, route => route.abort());
-      const page = await context.newPage();
-      const destination = pathToFileURL(path.resolve('road-sign-learning-loop.html')).href + '#speed-sign-comparison';
+      const page = await localSite(context);
+      const destination = site + '/road-sign-learning-loop.html#speed-sign-comparison';
       for (const entrance of ['road-signs-practice-test', 'dmv-road-signs-cheat-sheet', 'dmv-permit-test-mistake-log']) {
-        await page.goto(pathToFileURL(path.resolve(entrance + '.html')).href);
+        await page.goto(site + '/' + entrance + '.html');
         const link = page.getByRole('link', { name: 'Compare posted and advisory speeds with pictures', exact: true });
         assert.equal(await link.count(), 1, entrance);
-        await link.press('Enter');
-        await page.waitForURL(destination);
+        await followLesson(page, link, 'speed-sign-comparison');
       }
       const lesson = page.locator('#speed-sign-comparison');
       const heading = await lesson.getByRole('heading', { level: 2 }).boundingBox();

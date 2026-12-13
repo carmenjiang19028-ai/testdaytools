@@ -104,3 +104,19 @@
   .material-review { font-size: 10px; margin: 12px 0; padding: 10px 0; }
   .material-review h2 { font-size: 15px; }
 }
+
+.decision-check h3 { margin: 0 0 14px; font-size: 1.1rem; line-height: 1.5; }
+.decision-options { display: grid; gap: 8px; margin-bottom: 16px; }
+.decision-options details { border: 1px solid #bdcfc7; border-radius: 8px; }
+.decision-options summary { padding: 12px; min-height: 44px; cursor: pointer; line-height: 1.5; }
+.decision-options details[open] { border-color: #34705e; background: #f4f8f6; }
+.decision-options details p { margin: 0; padding: 0 12px 12px; line-height: 1.55; }
+.decision-check .contrast-transfer summary { min-height: 44px; }
+@media (max-width: 600px) {
+  .decision-check .contrast-scene { padding: 10px; }
+  .decision-check .contrast-sign-trio { gap: 0; }
+}
+.learning-loop-page .site-footer nav { display: flex; flex-wrap: wrap; gap: 12px; min-width: 0; }
+.learning-loop-page .site-footer nav a { margin: 0; }
+.lesson-index { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.lesson-index a { padding: 10px 0; }

@@ -2570,6 +2570,107 @@ h3 {
   text-decoration: none;
 }
 
+.sign-review {
+  margin: 16px 0 22px;
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid #bfd6e9;
+  border-radius: 10px;
+  background: var(--blue-soft);
+  overflow-wrap: anywhere;
+}
+
+.sign-review h3 {
+  margin: 0;
+  color: var(--blue-deep);
+  font-size: 1.15rem;
+}
+
+.sign-review p {
+  margin: 6px 0 12px;
+  color: var(--muted);
+  font-size: .95rem;
+}
+
+.sign-review-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 16px;
+  padding: 10px 12px;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.sign-review summary {
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: 750;
+  color: var(--blue-deep);
+}
+
+.sign-review ul {
+  margin: 0;
+  padding: 0;
+}
+
+.sign-review li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: .93rem;
+}
+
+.sign-review li img {
+  flex: none;
+  object-fit: contain;
+}
+
+.sign-review-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.sign-review-row > a,
+.sign-review-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--blue);
+  color: white;
+  text-decoration: none;
+  font-size: .93rem;
+  font-weight: 750;
+}
+
+.sign-review-links a + a {
+  background: var(--blue-soft);
+  color: var(--blue-deep);
+}
+
+.sign-review-row > a:hover,
+.sign-review-links a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 600px) {
+  .sign-review-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sign-review-links a {
+    flex: 1 1 auto;
+  }
+}
+
 .mistake-log-tool {
   background: linear-gradient(180deg, #ffffff 0%, #f5f8fb 100%);
 }
@@ -6619,3 +6720,30 @@ button:disabled {
 .state-guide summary { cursor: pointer; min-height: 44px; padding: 10px 2px; overflow-wrap: anywhere; }
 .state-guide .state-sign-question { display: grid; grid-template-columns: minmax(70px, 120px) minmax(0, 1fr); align-items: start; gap: 12px; }
 .state-guide .state-sign-question img { width: 100%; height: auto; }
+.state-guide .state-sign-pair {
+  padding: 16px;
+  margin: 16px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  gap: 8px 16px;
+  overflow-wrap: anywhere;
+}
+.state-guide .state-sign-pair img { grid-row: span 2; }
+.state-guide .state-sign-pair h3 { margin: 0; align-self: center; }
+@media (max-width: 600px) {
+  .state-guide .state-sign-pair { grid-template-columns: 72px minmax(0, 1fr); padding: 12px; gap: 8px; }
+  .state-guide .state-sign-pair img { grid-row: auto; align-self: center; }
+  .state-guide .state-sign-pair > div { grid-column: 1 / -1; }
+}
+.sheet-lesson, .review-lesson {
+  display: block;
+  width: fit-content;
+  min-height: 44px;
+  padding: 10px 0;
+  font-weight: 650;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+@media print {
+  .sheet-lesson, .review-lesson { display: none; }
+}

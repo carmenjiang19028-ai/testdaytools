@@ -12,6 +12,7 @@ from xml.etree import ElementTree as ET
 from pypdf import PdfReader
 from reportlab.pdfgen import canvas
 from scripts.build import (
+    clean_links, SITE, MERGED_SLUGS, ARCHIVED_SLUGS, ARCHIVED_STATES, UNPUBLISHED_SNAPSHOTS, SIGN_LESSONS,
     DATA, ROAD_SIGN_RECALL_CUES, SIGN_SVGS, TOOL_BY_SLUG, road_sign_image_records, road_sign_materials, road_sign_shape_records,
     render_contrast_lessons, render_crossing_shape_drill, render_online_classroom_worksheet,
     render_passing_sign_drill, road_sign_group_practice_href, url_for,
@@ -31,6 +32,11 @@ def drawing(node, root=False):
     attrs = {k: v for k, v in node.attrib.items() if not (root and k in {"aria-hidden", "width", "height"})}
     return (node.tag.rsplit("}", 1)[-1], sorted(attrs.items()), (node.text or "").strip(),
             [drawing(c) for c in node if c.tag.rsplit("}", 1)[-1] != "title"])
+
+
+def published_fragment(fragment, page="road-sign-shapes-and-colors-finder.html"):
+    return clean_links(fragment, page, origin=SITE["url"], redirects=MERGED_SLUGS,
+                       unavailable=ARCHIVED_SLUGS | ARCHIVED_STATES | UNPUBLISHED_SNAPSHOTS, canonical=True)
 
 
 class CoreMaterialTests(unittest.TestCase):
@@ -149,7 +155,7 @@ class CoreMaterialTests(unittest.TestCase):
 
     def test_shape_finder_addresses_same_color_without_changing_regular_pedestrian_art(self):
         page = (ROOT / "road-sign-shapes-and-colors-finder.html").read_text()
-        self.assertIn(render_crossing_shape_drill(), page)
+        self.assertIn(published_fragment(render_crossing_shape_drill()), page)
         self.assertIn("fill=\"#f6d54a\"", SIGN_SVGS["pedestrian-crossing"])
         pentagon = next(item for item in road_sign_shape_records() if item["key"] == "pentagon")
         self.assertIn("Color alone is not enough", pentagon["meaning"])
@@ -211,7 +217,7 @@ class CoreMaterialTests(unittest.TestCase):
         self.assertIn(question["q"], picture_quiz)
         self.assertNotIn("pennant-style sign", picture_quiz)
         finder = (ROOT / "road-sign-shapes-and-colors-finder.html").read_text()
-        self.assertIn(render_passing_sign_drill(), finder)
+        self.assertIn(published_fragment(render_passing_sign_drill()), finder)
         self.assertIn('href="#passing-sign-check"', finder)
 
     def test_lane_reduction_retains_boundaries_without_merge_arrow(self):
@@ -254,7 +260,7 @@ class CoreMaterialTests(unittest.TestCase):
     def test_lab_bounded_static_region_matches_data(self):
         text = (ROOT / "road-sign-learning-loop.html").read_text()
         rendered = text.split("<!-- CORE MATERIAL LESSONS START -->")[1].split("<!-- CORE MATERIAL LESSONS END -->")[0].strip()
-        self.assertEqual(rendered, render_contrast_lessons())
+        self.assertEqual(rendered, published_fragment(render_contrast_lessons(), "road-sign-learning-loop.html"))
         self.assertEqual(text.count('class="contrast-lesson"'), 3)
 
     def test_readiness_gated_script_urls_match_their_current_bytes(self):
@@ -278,7 +284,14 @@ class CoreMaterialTests(unittest.TestCase):
         for slug in ["road-signs-practice-test", "dmv-road-signs-cheat-sheet"]:
             text = (ROOT / f"{slug}.html").read_text()
             for lesson in road_sign_materials()["lessons"]:
-                self.assertIn(f'road-sign-learning-loop.html#lesson-{lesson["id"]}', text)
+                self.assertIn(f'href="https://testdaytools.com/road-sign-learning-loop.html" data-route-fragment="lesson-{lesson["id"]}"', text)
+
+    def test_sign_lessons_have_unique_live_destinations(self):
+        for sign, (href, label) in SIGN_LESSONS.items():
+            with self.subTest(sign=sign):
+                page, anchor = href.split("#")
+                self.assertTrue(label.strip())
+                self.assertEqual((ROOT / page).read_text().count(f'id="{anchor}"'), 1)
 
     def test_pdfs_remain_three_pages_with_check_record(self):
         for name in ["dmv-road-signs-cheat-sheet.pdf", "dmv-road-signs-classroom-worksheet.pdf"]:

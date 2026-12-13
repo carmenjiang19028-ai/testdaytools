@@ -5,7 +5,7 @@ const { before, after, test } = require("node:test");
 const { chromium } = require("playwright");
 
 const root = path.resolve(__dirname, "..");
-const origin = "http://testdaytools.test";
+const origin = "https://testdaytools.com";
 const sheet = origin + "/dmv-road-signs-cheat-sheet.html";
 const deck = origin + "/dmv-road-sign-flashcards.html";
 const selectionKey = "tdt-road-sign-sheet-selection:v1";
@@ -68,7 +68,8 @@ for (const width of [320, 1280]) {
         await select(page, "stop").locator("xpath=ancestor::article").screenshot({ path: path.join(snapshots, `sheet-card-${width}.png`) });
       }
       const openDeck = panel(page).getByRole("link", { name: "Review selected flashcards" });
-      assert.equal(await openDeck.getAttribute("href"), "dmv-road-sign-flashcards.html#sheet-selection-cards");
+      assert.equal(await openDeck.getAttribute("href"), deck);
+      assert.equal(await openDeck.getAttribute("data-route-fragment"), "sheet-selection-cards");
       await openDeck.press("Enter");
       await page.waitForURL(deck + "#sheet-selection-cards", { waitUntil: "load" });
       assert.equal(await filters(page).inputValue(), "sheet");

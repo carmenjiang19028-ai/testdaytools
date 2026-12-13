@@ -4,7 +4,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 
 const root = path.resolve(__dirname, "..");
-const origin = "http://testdaytools.test";
+const origin = "https://testdaytools.com";
 const daily = origin + "/dmv-permit-test-question-of-the-day.html";
 const current = page => page.locator("[data-daily-card].is-active");
 const stateSelect = page => page.locator("[data-daily-state]");
@@ -15,7 +15,7 @@ before(async () => { browser = await chromium.launch({ channel: "chrome", headle
 after(async () => { await browser?.close(); });
 
 async function withSite(width, run, javaScriptEnabled = true) {
-  const context = await browser.newContext({ viewport: { width, height: 800 }, timezoneId: "America/Los_Angeles", javaScriptEnabled });
+  const context = await browser.newContext({ viewport: { width, height: 800 }, isMobile: width < 600, hasTouch: width < 600, timezoneId: "America/Los_Angeles", javaScriptEnabled });
   try {
     await context.route(/^https?:/, route => route.abort());
     await context.route(origin + "/**", route => {
@@ -23,6 +23,7 @@ async function withSite(width, run, javaScriptEnabled = true) {
       return route.fulfill({ path: path.join(root, name) });
     });
     const page = await context.newPage();
+    page.setDefaultTimeout(5000);
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.clock.setFixedTime(new Date("2026-11-20T16:30:00Z"));
@@ -32,34 +33,13 @@ async function withSite(width, run, javaScriptEnabled = true) {
 }
 
 for (const width of [390, 1280]) {
-  test(`${width}px: Texas and Illinois deep links override a saved state and route licensing facts separately from signs`, () =>
+  test(`${width}px: Texas and Illinois deep links override a saved state without changing it`, () =>
     withSite(width, async page => {
       await page.addInitScript(() => localStorage.setItem("tdt-dmv-journey:v1", JSON.stringify({ state: "florida" })));
-      for (const [state, category, rule] of [
-        ["texas", "Learner license rules", /dps\.texas\.gov\/section\/driver-license\/texas-learners-license-teen/],
-        ["illinois", "Exam readiness", /passing-score-calculator\.html\?state=illinois#score-calculator/],
-      ]) {
-        if (state === "texas") {
-          await page.goto(origin + "/texas-dmv-road-signs-practice.html");
-          await page.getByRole("link", { name: "Open Texas rules practice", exact: true }).click();
-          await page.waitForURL(daily + "?state=texas#daily-question");
-        } else {
-          await page.goto(daily + "?state=" + state);
-        }
+      for (const state of ["texas", "illinois"]) {
+        await page.goto(daily + "?state=" + state);
         assert.equal(await stateSelect(page).inputValue(), state);
-        const cards = page.locator(`[data-daily-card][data-state="${state}"]`);
-        assert.equal(await cards.count(), state === "texas" ? 4 : 2);
         assert.equal(await current(page).getAttribute("data-state"), state);
-        const factLink = cards.and(page.locator(`[data-category="${category}"]`)).locator("[data-daily-practice]");
-        assert.match(await factLink.getAttribute("href"), rule, category);
-        for (let i = 0; i < await cards.count() && !await current(page).locator(".sign-art").count(); i++) await next(page);
-        const signLink = current(page).locator("[data-daily-practice]");
-        const focus = await current(page).getAttribute("data-category");
-        assert.match(await signLink.getAttribute("href"), new RegExp(`^${state}-dmv-road-signs-practice\\.html\\?focus=`));
-        await signLink.click();
-        await page.waitForLoadState("load");
-        const quiz = activeQuiz(page);
-        assert.equal(await quiz.locator("[data-quiz-filter]").inputValue(), focus);
       }
       await page.goto(daily);
       assert.equal(await stateSelect(page).inputValue(), "florida");
@@ -85,8 +65,7 @@ for (const width of [390, 1280]) {
         const lesson = cases.get(category);
         if (lesson) {
           const [answer, explanation, href] = lesson;
-          const source = card.locator("[data-daily-source] a");
-          assert.equal(await source.isVisible(), false);
+          const source = card.locator("[data-daily-practice]");
           await card.getByRole("button", { name: answer }).press("Enter");
           const feedback = card.locator("[data-daily-feedback]");
           assert.equal(await feedback.textContent(), "Correct.");
@@ -107,7 +86,7 @@ for (const width of [390, 1280]) {
       assert.match(await page.locator("[data-daily-note]").textContent(), /Prompt 1 of 4/);
     }));
 
-  test(`${width}px: the three sourced decks rotate without erasing feedback and reach the exact practice topic`, () =>
+  test(`${width}px: the three sourced decks rotate without erasing feedback and link to the original source`, () =>
     withSite(width, async page => {
       for (const [state, total, focus] of [["florida", 6, "Passing"], ["pennsylvania", 7, "Move Over"], ["new-jersey", 7, "Turns"]]) {
         await page.goto(daily + "?state=" + state);
@@ -117,13 +96,13 @@ for (const width of [390, 1280]) {
         for (let i = 0; i < total; i++) {
           const prompt = await question.locator("h3").textContent();
           prompts.add(prompt);
-          if (await question.locator("[data-daily-source]").count()) {
-            const source = question.locator("[data-daily-source] a");
+          const source = question.locator("[data-daily-practice]");
+          const bank = require("../content/site_data.json").quizzes[state.replace("-", "") + "Mock"];
+          const item = bank.find(q => q.q === prompt && q.source && !q.condition);
+          if (item) {
             const feedback = question.locator("[data-daily-feedback]");
-            const target = new URL(await question.locator("[data-daily-practice]").getAttribute("href"), daily);
-            assert.equal(target.searchParams.get("mode"), "mock");
-            assert.equal(target.searchParams.get("focus"), await question.getAttribute("data-category"));
-            assert.equal(await source.isVisible(), false);
+            assert.equal(await source.getAttribute("href"), item.source.url);
+            assert.equal(await source.textContent(), item.source.label);
             const correct = await question.getAttribute("data-answer");
             await question.locator(`[data-daily-choice]:not([data-daily-choice="${correct}"])`).first().click();
             assert.match(await feedback.textContent(), /^Not quite\./);
@@ -131,9 +110,7 @@ for (const width of [390, 1280]) {
             assert.equal(await source.isVisible(), true);
             await feedback.press("Tab");
             assert.equal(await source.evaluate(link => link === document.activeElement), true);
-            if (target.searchParams.get("focus") === focus) {
-              focusedCase = { prompt, target, correct, source: await source.getAttribute("href") };
-            }
+            if (item.category === focus) focusedCase = { prompt, correct, source: item.source.url };
           }
           await next(page);
         }
@@ -145,18 +122,13 @@ for (const width of [390, 1280]) {
         assert.match(await question.locator("[data-daily-feedback]").textContent(), /^Not quite\./);
         assert.equal(await question.locator("[data-daily-choice]:enabled").count(), 0);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
-        await question.locator("[data-daily-practice]").click();
-        const quiz = page.locator("[data-mode-panel=mock].is-active [data-quiz]");
-        assert.equal(await quiz.locator("[data-quiz-filter]").inputValue(), focusedCase.target.searchParams.get("focus"));
-        const same = quiz.locator(".question").filter({ has: page.locator("h3").filter({ hasText: focusedCase.prompt }) });
-        assert.equal(await same.count(), 1);
-        assert.equal(await same.getAttribute("data-answer"), focusedCase.correct);
-        assert.equal(await same.locator("[data-quiz-source] a").getAttribute("href"), focusedCase.source);
+        assert.equal(await question.getAttribute("data-answer"), focusedCase.correct);
+        assert.equal(await question.locator("[data-daily-practice]").getAttribute("href"), focusedCase.source);
       }
     }));
 }
 
-test("the daily New Jersey Move Over item uses the same current source and answer as the mock", () =>
+test("the daily New Jersey Move Over item uses the same current source and answer as its source bank", () =>
   withSite(390, async page => {
     await page.goto(daily + "?state=new-jersey");
     const card = current(page);
@@ -167,15 +139,12 @@ test("the daily New Jersey Move Over item uses the same current source and answe
     assert.match(await card.locator("[data-daily-feedback]").textContent(), /^Correct/);
     const answer = await card.locator("[data-daily-explanation]").innerText();
     assert.match(answer, /does not set one fixed reduction/);
-    const source = await card.locator("[data-daily-source] a").getAttribute("href");
+    const source = await card.locator("[data-daily-practice]").getAttribute("href");
     assert.equal(source, "https://pub.njleg.state.nj.us/Bills/2024/AL25/248_.PDF");
-    await card.locator("[data-daily-practice]").press("Enter");
-    await page.waitForURL(url => url.pathname.endsWith("/new-jersey-mvc-permit-practice-test.html") && url.searchParams.get("focus") === "Move Over");
-    const quiz = activeQuiz(page);
-    assert.equal(await quiz.locator("[data-quiz-filter]").inputValue(), "Move Over");
-    const question = quiz.locator(".question.is-active");
-    assert.equal(await question.getAttribute("data-explanation"), answer);
-    assert.equal(await question.locator("[data-quiz-source] a").getAttribute("href"), source);
+    const prompt = await card.locator("h3").textContent();
+    const item = require("../content/site_data.json").quizzes.newjerseyMock.find(q => q.q === prompt);
+    assert.equal(item.explanation, answer);
+    assert.equal(item.source.url, source);
   }));
 
 test("national visitors get only common signs and the daily prompt changes at local midnight", () =>
@@ -243,26 +212,62 @@ test("the focused image prompt exposes its graphic clue before the answer choice
     assert.ok(await question.locator("[data-daily-choice]").first().evaluate(el => el === document.activeElement));
   }));
 
-test("all daily practice destinations honor their authored topic or state", () =>
-  withSite(390, async page => {
-    await page.goto(daily);
-    const hrefs = await page.locator("[data-daily-practice]").evaluateAll(links => links.map(link => link.getAttribute("href")));
-    const external = new Set();
-    for (const href of new Set(hrefs)) {
-      const url = new URL(href, daily);
-      if (url.origin !== origin) {
-        external.add(url.hostname);
-        continue;
+for (const width of [375, 1280]) {
+  test(`${width}px: answer all daily cards and follow each local action into its real topic`, () =>
+    withSite(width, async page => {
+      await page.goto(daily);
+      const cards = await page.locator("[data-daily-card]").evaluateAll(nodes => nodes.map(n => ({
+        state: n.dataset.state, prompt: n.querySelector("h3").textContent,
+        clue: n.querySelector(".sign-art")?.getAttribute("aria-label"),
+      })));
+      assert.equal(cards.length, 34);
+      let drills = 0, references = 0;
+      for (const { state, prompt, clue } of cards) {
+        await page.goto(daily + "?state=" + state);
+        const card = current(page);
+        for (let n = 0; n < 7 && await card.locator("h3").textContent() !== prompt; n++) await next(page);
+        assert.equal(await card.locator("h3").textContent(), prompt);
+        const answer = await card.getAttribute("data-answer");
+        await card.locator(`[data-daily-choice]:not([data-daily-choice="${answer}"])`).first().click();
+        assert.ok(await card.locator("[data-daily-explanation]").isVisible());
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        const link = card.locator("[data-daily-practice]");
+        const target = new URL(await link.getAttribute("href"));
+        if (target.origin !== origin) {
+          assert.match(target.hostname, /(?:\.gov|^pub\.njleg\.state\.nj\.us)$/);
+          assert.equal(await link.getAttribute("target"), "_blank");
+          assert.ok(!clue);
+          references++;
+          continue;
+        }
+        const label = await link.innerText();
+        if (width < 600) await link.tap();
+        else await link.click();
+        await page.waitForURL(url => url.pathname === target.pathname);
+        const url = new URL(page.url());
+        if (url.hash === "#practice") {
+          drills++;
+          assert.equal(url.searchParams.get("state"), state === "all" ? null : state);
+          const quiz = activeQuiz(page);
+          const focus = await quiz.locator("[data-quiz-filter]").inputValue();
+          assert.equal(focus, url.searchParams.get("focus"));
+          assert.ok(label.toLowerCase().includes(focus.toLowerCase()));
+          const group = quiz.locator(`.question[data-category="${focus}"]`);
+          assert.ok(await group.count());
+          assert.match(await quiz.locator("[data-quiz-position]").textContent(), new RegExp("of " + await group.count() + "$"));
+          assert.match(await quiz.locator(".question.is-active h3").innerText(), /^1\. /);
+          const images = await group.locator("[data-quiz-image-key]").evaluateAll(nodes => nodes.map(n => n.ariaLabel));
+          assert.ok(clue ? images.includes(clue) : images.some(text => text.includes("STOP")), prompt);
+          await quiz.locator(".question.is-active [data-choice]").first().click();
+          assert.ok(await quiz.locator(".question.is-active .feedback").innerText());
+        } else if (url.hash === "#score-calculator") {
+          assert.equal(await page.locator("[data-score-state]").inputValue(), state);
+        } else {
+          assert.equal(state, "florida");
+          assert.match(await page.locator("main h1").textContent(), /Florida Class E/);
+        }
       }
-      const response = await page.goto(url.href);
-      assert.ok(response?.ok(), href);
-      if (url.hash === "#practice") {
-        assert.equal(await activeQuiz(page).locator("[data-quiz-filter]").inputValue(), url.searchParams.get("focus"), href);
-      } else if (url.hash === "#score-calculator") {
-        assert.equal(await page.locator("#score-calculator select").first().inputValue(), url.searchParams.get("state"), href);
-      } else {
-        assert.match(await page.locator("main h1").textContent(), /Florida Class E/);
-      }
-    }
-    assert.deepEqual([...external].sort(), ["www.dps.texas.gov", "www.nj.gov"]);
-  }));
+      assert.equal(drills, 12);
+      assert.equal(references, 19);
+    }));
+}

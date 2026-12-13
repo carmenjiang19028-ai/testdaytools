@@ -6,7 +6,86 @@
     "manual": "New York State Driver's Manual (MV-21), online edition",
     "url": "https://dmv.ny.gov/book/export/html/1551",
     "signs": "Road Signs You Must Know",
-    "signQuiz": "newyorkSigns",
+    "signPractice": {
+      "pairs": [
+        {
+          "image": "speed-limit",
+          "title": "City streets and posted limits",
+          "source": "NY DMV · Chapter 8, Speed",
+          "url": "https://dmv.ny.gov/new-york-state-drivers-manual-and-practice-tests/chapter-8-defensive-driving",
+          "cases": [
+            [
+              "You turn onto an ordinary Queens street with no speed sign. Does the statewide 55 mph ceiling apply here?",
+              "Use the New York City default of 25 mph.",
+              "A citywide rule can apply without a sign on every block. The pictured sign is absent in this case."
+            ],
+            [
+              "On another NYC street you pass the pictured sign. What is the maximum there under good conditions?",
+              "35 mph for the posted stretch.",
+              "Read the local posting before applying the city default. Slow down further if conditions require it."
+            ]
+          ]
+        },
+        {
+          "image": "no-u-turn",
+          "title": "Turning back without a posted ban",
+          "source": "NY DMV · Chapter 5, U-Turns",
+          "url": "https://dmv.ny.gov/new-york-state-drivers-manual-and-practice-tests/chapter-5-intersections-and-turns",
+          "cases": [
+            [
+              "The pictured sign is absent in a New York City business district. Can you turn back midblock?",
+              "No. Find a different route.",
+              "The business district itself rules out a U-turn in NYC, even on an empty street."
+            ],
+            [
+              "Outside the city a hill hides your car from approaching drivers until they are 350 feet away. No sign prohibits a U-turn. Is the view enough?",
+              "No. Choose a location with more visibility.",
+              "Drivers approaching from either direction must be able to see your vehicle from 500 feet away."
+            ]
+          ]
+        },
+        {
+          "image": "work-zone",
+          "title": "Speed and flagger instructions",
+          "source": "NY DMV · Chapter 4, Work Area Signs",
+          "url": "https://dmv.ny.gov/new-york-state-drivers-manual-and-practice-tests/chapter-4-traffic-control",
+          "cases": [
+            [
+              "You enter a marked work area. There is no temporary number posted. Can you keep your previous cruising speed?",
+              "Reduce speed through the work area.",
+              "The orange warning calls for a change even without a new speed posting."
+            ],
+            [
+              "You have slowed down. The lane looks open, but a flagger tells you to stop. Is slowing enough?",
+              "Stop as directed and wait for the flagger.",
+              "The flagger controls your movement through the work area. A clear-looking lane does not release you."
+            ]
+          ]
+        }
+      ],
+      "checks": [
+        [
+          "stop-ahead",
+          "At the yellow sign, have you reached the point where you must stop?",
+          "No. Look farther ahead."
+        ],
+        [
+          "pedestrian-crossing",
+          "Parked vans hide the curb. Who might step into view?",
+          "A pedestrian hidden by the vans."
+        ],
+        [
+          "one-way",
+          "Can a delivery van enter this street traveling left against the arrow?",
+          "No. The arrow points right."
+        ],
+        [
+          "two-way-traffic",
+          "After a one-way stretch, what should you now expect on your left?",
+          "Oncoming vehicles."
+        ]
+      ]
+    },
     "score": [
       20,
       14,
@@ -84,7 +163,86 @@
     "manual": "Texas Driver Handbook (DL-7), 2026 edition",
     "url": "https://www.dps.texas.gov/InternetForms/Forms/DL-7.pdf",
     "signs": "Chapter 5: Signals, Signs, and Markers",
-    "signQuiz": "texasSigns",
+    "signPractice": {
+      "pairs": [
+        {
+          "image": "yield",
+          "title": "Frontage roads and freeway ramps",
+          "source": "TxDOT · Frontage Road–Ramp Intersection Control, §545.154",
+          "url": "https://www.txdot.gov/manuals/trf/smk/regulatory_signs/stop_yield-i1000577/frontage_roadramp_intersection_control-i1000667.html",
+          "cases": [
+            [
+              "You are on a frontage road. An off-ramp feeds into your lane at this sign. Who makes space?",
+              "Yield to the driver leaving the freeway.",
+              "Identify your road first. Texas gives the exiting vehicle priority where the two paths conflict."
+            ],
+            [
+              "Now the exit ramp continues in its own new lane. Neither vehicle changes lanes. Must you stop just because a ramp joins the road?",
+              "No. Stay in your lane and watch for a later merge.",
+              "A separate receiving lane removes the immediate conflict. A ramp nearby does not by itself require a stop."
+            ]
+          ]
+        },
+        {
+          "image": "roundabout",
+          "title": "A two-lane roundabout",
+          "source": "TxDOT · Roundabouts FAQ, Multilane",
+          "url": "https://www.txdot.gov/content/dam/docs/division/des/design-roundabout-faq.pdf#page=6",
+          "cases": [
+            [
+              "You want the second exit. The lane arrows differ from another roundabout you know. When do you choose your lane?",
+              "Use the approach markings before entering.",
+              "The circular arrows warn of the layout. The local arrows and guide signs show which lane serves your exit."
+            ],
+            [
+              "A tractor-trailer reaches the entrance beside you at the same time. Should you stay alongside it?",
+              "Give the truck room and stay back.",
+              "Its trailer can sweep across both lanes. A marked lane beside the truck may disappear during the turn."
+            ]
+          ]
+        },
+        {
+          "image": "railroad",
+          "title": "Two tracks and a lowered gate",
+          "source": "TxDOT · Railroad crossing safety tips",
+          "url": "https://www.txdot.gov/safety/driving-laws/railroad-crossing-tips.html",
+          "cases": [
+            [
+              "The warning devices are quiet at a two-track crossing. Is the first clear track enough?",
+              "Check both tracks in both directions and listen.",
+              "The advance sign identifies a crossing. It says nothing about whether the second track is clear."
+            ],
+            [
+              "A train has gone by, but the gate stays down. May you steer around the end?",
+              "Wait behind the gate.",
+              "A lowered gate closes the crossing even when you cannot see a train."
+            ]
+          ]
+        }
+      ],
+      "checks": [
+        [
+          "merge",
+          "The main arrow continues while a side line joins it. Where might traffic enter?",
+          "From the right."
+        ],
+        [
+          "lane-ends",
+          "Both lanes run alongside each other, then one narrows away. What changes ahead?",
+          "Two lanes narrow to one."
+        ],
+        [
+          "do-not-enter",
+          "You are choosing between two ramps. Can you take the one facing you with this sign?",
+          "No. Choose another entrance."
+        ],
+        [
+          "wrong-way",
+          "You have already turned onto a ramp and see this message. What danger needs immediate attention?",
+          "A possible head-on collision."
+        ]
+      ]
+    },
     "percent": 70,
     "facts": [
       [
@@ -162,7 +320,86 @@
     "manual": "Official Florida Driver License Handbook, English edition (FLHSMV)",
     "url": "https://www.flhsmv.gov/pdf/handbooks/englishdriverhandbook.pdf",
     "signs": "Traffic Controls",
-    "signQuiz": "floridaSigns",
+    "signPractice": {
+      "pairs": [
+        {
+          "image": "four-way-stop",
+          "title": "Arrival order at an all-way stop",
+          "source": "Florida Statutes §316.123(2)(b)",
+          "url": "https://www.flsenate.gov/Laws/Statutes/2026/316.123",
+          "cases": [
+            [
+              "Your car stops first. A car on your right stops a moment later. With the crossing clear, who goes first?",
+              "You do, after checking that it is safe.",
+              "At a four-way stop, compare who stopped first before using the right-side tie breaker."
+            ],
+            [
+              "Same intersection, but you and the car on your right reach the stop together. Who waits?",
+              "You wait for the car on your right.",
+              "The two arrivals now tie. The driver on the left gives way."
+            ]
+          ]
+        },
+        {
+          "image": "yield",
+          "title": "Finding the stopping point",
+          "source": "Florida Statutes §316.123(3)",
+          "url": "https://www.flsenate.gov/Laws/Statutes/2026/316.123",
+          "cases": [
+            [
+              "Traffic requires you to stop at a yield sign. A marked crosswalk spans your approach. Where do you wait?",
+              "Stop before the near crosswalk.",
+              "Leave the pedestrian path clear even if moving farther forward would improve your view."
+            ],
+            [
+              "There is no crosswalk and you still need to stop. Which point do you use?",
+              "Stop near the intersecting road where you can see approaching traffic.",
+              "Find the closest viewing point before entering the crossing road. A yield sign can require a full stop."
+            ]
+          ]
+        },
+        {
+          "image": "slippery",
+          "title": "Interstate minimums and bad weather",
+          "source": "Florida Statutes §316.183(1), (2), (4)",
+          "url": "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&Search_String=316%2F&SubMenu=1&URL=0300-0399%2F0316%2FSections%2F0316.183.html&mode=View+Statutes",
+          "cases": [
+            [
+              "On a clear, free-flowing four-lane interstate posted at 70 mph, is a steady 45 mph above the normal minimum?",
+              "No. The minimum for that stretch is 50 mph.",
+              "The 70 mph posting changes the normal minimum on this kind of interstate from 40 to 50 mph."
+            ],
+            [
+              "A downpour now makes 50 mph unsafe. Do you hold that speed to meet the usual minimum?",
+              "Slow as necessary for safe control.",
+              "Normal minimums do not require unsafe driving. Rain changes visibility and traction even when the speed signs stay the same."
+            ]
+          ]
+        }
+      ],
+      "checks": [
+        [
+          "no-right-turn",
+          "Does waiting for a green light make this right turn legal while the sign applies?",
+          "No. The restriction still applies."
+        ],
+        [
+          "no-turn-on-red",
+          "You stopped completely. Does that alone allow the turn under this sign?",
+          "No. Wait for a permitted signal."
+        ],
+        [
+          "keep-right",
+          "Is the arrow ordering a turn onto the next street or a path past an island?",
+          "A path past the island."
+        ],
+        [
+          "hospital",
+          "Which service does the blue H identify if a passenger needs medical help?",
+          "A hospital."
+        ]
+      ]
+    },
     "scoreUrl": "https://www.hillstaxfl.gov/faq/",
     "score": [
       50,
@@ -253,7 +490,86 @@
     "manual": "New Jersey Driver Manual, English, revised September 2025",
     "url": "https://www.nj.gov/mvc/pdf/license/drivermanual.pdf",
     "signs": "Driver Safety: Traffic Signs and Signals",
-    "signQuiz": "newjerseySigns",
+    "signPractice": {
+      "pairs": [
+        {
+          "image": "pedestrian-crossing",
+          "title": "Painted and unpainted crosswalks",
+          "source": "NJ Division of Highway Traffic Safety · §39:4-36",
+          "url": "https://www.nj.gov/oag/hts/downloads/Crosswalk_Warning_Palm_Card.pdf#page=2",
+          "cases": [
+            [
+              "At an unsignalized marked crosswalk, a pedestrian is walking across your half of the road. Is a rolling yield enough?",
+              "Stop and stay stopped while the pedestrian is on or within one lane of your half of the road.",
+              "A person can be clear of your car and still be close enough to require you to wait."
+            ],
+            [
+              "At an unsignalized intersection, a pedestrian is using an unmarked crosswalk. Does missing paint give you priority?",
+              "Yield to the pedestrian. Stop if necessary.",
+              "An intersection can have a crosswalk without stripes. Do not use missing paint as permission to cut across the pedestrian’s path."
+            ]
+          ]
+        },
+        {
+          "image": "bicycle-crossing",
+          "title": "Passing a cyclist after the crossing",
+          "source": "NJDOT · Safe Passing Law",
+          "url": "https://nj.gov/transportation/commuter/pedsafety/responsibility.shtm",
+          "cases": [
+            [
+              "A cyclist is riding ahead in your direction. There is a second lane you can legally and safely use. How do you pass?",
+              "Slow down and move over a lane.",
+              "The bicycle symbol alerts you to riders. New Jersey’s passing rule also calls for space when you overtake one."
+            ],
+            [
+              "Only one travel lane is available. You cannot leave four feet. Does slowing to 25 mph guarantee you may pass?",
+              "No. Slow to 25 mph or less and be ready to stop and wait.",
+              "The reduced speed does not create a safe gap. Pass only when legal and safe for the rider."
+            ]
+          ]
+        },
+        {
+          "image": "slippery",
+          "title": "When headlights must come on",
+          "source": "NJ MVC Driver Manual · Using Headlights, Chapter 4",
+          "url": "https://www.nj.gov/mvc/pdf/license/drivermanual.pdf#page=85",
+          "cases": [
+            [
+              "A light daytime shower starts. You use your wipers for rain but can still see well. Do you need headlights?",
+              "Turn on your headlights.",
+              "Using the wipers for rain is enough to trigger the rule even before visibility falls."
+            ],
+            [
+              "The wipers are off, but mist limits your view to 450 feet. Can the lights go off?",
+              "Keep them on.",
+              "Visibility of 500 feet or less independently requires headlights. Wiper use is only one test."
+            ]
+          ]
+        }
+      ],
+      "checks": [
+        [
+          "side-road",
+          "Which side of the main road should you check for a vehicle joining from a branch?",
+          "The right side."
+        ],
+        [
+          "t-intersection",
+          "Can you follow this road straight through the junction?",
+          "No. Prepare to turn."
+        ],
+        [
+          "crossroad",
+          "How many sides of this junction could feed crossing traffic?",
+          "Both left and right."
+        ],
+        [
+          "lane-ends",
+          "The right edge tapers inward. Should you expect an extra lane or less space?",
+          "Less space on the right."
+        ]
+      ]
+    },
     "score": [
       50,
       40,
@@ -336,7 +652,86 @@
     "manual": "California Driver's Handbook, online edition",
     "url": "https://www.dmv.ca.gov/portal/handbook/california-driver-handbook/",
     "signs": "Section 7: Laws and Rules of the Road",
-    "signQuiz": "californiaSigns",
+    "signPractice": {
+      "pairs": [
+        {
+          "image": "no-u-turn",
+          "title": "Residential U-turns",
+          "source": "California DMV · Section 6, U-Turns",
+          "url": "https://www.dmv.ca.gov/portal/handbook/california-driver-handbook/navigating-the-roads/",
+          "cases": [
+            [
+              "On a residential street the pictured restriction is absent. A car approaches from 150 feet away. Can you turn back in front of it?",
+              "Wait. The approaching car is too close.",
+              "California’s residential U-turn rule requires no vehicle approaching within 200 feet. Check sight distance and other restrictions too."
+            ],
+            [
+              "The road is now clear for several blocks, but the pictured sign is posted. Does the extra distance allow a U-turn?",
+              "No. Choose another legal place to turn around.",
+              "A clear road satisfies only the traffic check. The posted prohibition still controls."
+            ]
+          ]
+        },
+        {
+          "image": "crossroad",
+          "title": "A blind intersection",
+          "source": "California DMV · Section 7, Blind Intersections",
+          "url": "https://www.dmv.ca.gov/portal/handbook/california-driver-handbook/laws-and-rules-of-the-road-cont1/",
+          "cases": [
+            [
+              "No corner has a stop sign and tall walls block both views. What is the limit at this blind intersection?",
+              "15 mph at most. Go slower if necessary.",
+              "The yellow cross warns of the junction. The blocked sight lines and lack of stop signs matter for the blind-intersection rule."
+            ],
+            [
+              "Even at 15 mph you cannot see past the wall. Does staying under the limit give you priority?",
+              "No. Move forward slowly only as visibility and safety allow.",
+              "The limit sets a ceiling. You still need a view of crossing traffic before committing to the intersection."
+            ]
+          ]
+        },
+        {
+          "image": "railroad",
+          "title": "How far can you see down the tracks?",
+          "source": "California DMV · Section 7, Near Railroad or Light Rail Tracks",
+          "url": "https://www.dmv.ca.gov/portal/handbook/california-driver-handbook/laws-and-rules-of-the-road-cont1/",
+          "cases": [
+            [
+              "You are 80 feet from an uncontrolled rail crossing. Trees limit your view to 250 feet in both directions. What speed limit applies?",
+              "15 mph at most. Be ready to stop.",
+              "Within 100 feet, the restricted view matters. Here you cannot see 400 feet along the tracks in both directions."
+            ],
+            [
+              "At a gated crossing the arm starts rising while red lights still flash. May you go?",
+              "Wait until the lights stop flashing, the gate is up and the crossing is clear.",
+              "A rising arm alone does not cancel the red warning."
+            ]
+          ]
+        }
+      ],
+      "checks": [
+        [
+          "curve",
+          "Is the drawing warning of one bend or several?",
+          "One bend."
+        ],
+        [
+          "winding-road",
+          "After the first bend, can you assume the road straightens?",
+          "No. Expect more bends."
+        ],
+        [
+          "bicycle-crossing",
+          "Who could cross your path as you approach a trail?",
+          "A cyclist."
+        ],
+        [
+          "school-crossing",
+          "Do these two figures give you a numerical speed limit?",
+          "No. Look for a separate speed sign."
+        ]
+      ]
+    },
     "percent": 80,
     "facts": [
       [
@@ -414,7 +809,86 @@
     "manual": "Illinois Rules of the Road, 2026 edition",
     "url": "https://www.ilsos.gov/content/dam/publications/pdf_publications/dsd_a112.pdf",
     "signs": "Traffic Signs, Signals and Pavement Markings",
-    "signQuiz": "illinoisSigns",
+    "signPractice": {
+      "pairs": [
+        {
+          "image": "pedestrian-crossing",
+          "title": "Sight lines at an unsignalized crosswalk",
+          "source": "Illinois Vehicle Code · 625 ILCS 5/11-1002",
+          "url": "https://www.ilga.gov/documents/legislation/ilcs/documents/062500050K11-1002.htm",
+          "cases": [
+            [
+              "A pedestrian is still on the opposite half of an unsignalized crosswalk but close enough to be in danger from your car. Can you continue?",
+              "Stop and yield.",
+              "The danger can arise before the pedestrian reaches your half. Do not wait for the person to reach the centerline before stopping."
+            ],
+            [
+              "A van has stopped at the crosswalk for a pedestrian. The next lane looks clear. May you pass the van?",
+              "Stay behind it.",
+              "Illinois prohibits overtaking a vehicle stopped for someone crossing. The van may hide the person you need to see."
+            ]
+          ]
+        },
+        {
+          "image": "bicycle-crossing",
+          "title": "Lane change and clearance",
+          "source": "Illinois Vehicle Code · 625 ILCS 5/11-703(d)",
+          "url": "https://www.ilga.gov/Documents/legislation/ilcs/documents/062500050K11-703.htm",
+          "cases": [
+            [
+              "A cyclist is traveling ahead in your lane. Another same-direction lane is open, and changing lanes is safe, practical and legal. What comes first?",
+              "Change lanes before passing.",
+              "Use the available lane. Leaving a small gap within your lane skips the lane-change requirement in these conditions."
+            ],
+            [
+              "After changing lanes, your mirror would clear the cyclist by only two feet. Is that enough?",
+              "No. Wait for a safe gap of at least three feet.",
+              "Keep the clearance until you are safely past. A lane line does not measure the space between you and the rider."
+            ]
+          ]
+        },
+        {
+          "image": "railroad",
+          "title": "Stopping distance at a rail crossing",
+          "source": "Illinois Vehicle Code · 625 ILCS 5/11-1201(a)–(b)",
+          "url": "https://www.ilga.gov/legislation/ilcs/fulltext?DocName=062500050K11-1201",
+          "cases": [
+            [
+              "A crossing signal warns of an approaching train. There is no stop line. Would stopping ten feet from the nearest rail be far enough?",
+              "No. Stop 15 to 50 feet from the nearest rail.",
+              "Measure from the rail, not the round advance warning sign."
+            ],
+            [
+              "The train has cleared your lane and the gate has started to lift. Can you drive under the moving arm?",
+              "Wait for the gate to finish opening and check all tracks.",
+              "The restriction also covers a gate while it is opening or closing."
+            ]
+          ]
+        }
+      ],
+      "checks": [
+        [
+          "four-way-stop",
+          "Does the small plaque apply only to your approach?",
+          "No. It applies to all approaches."
+        ],
+        [
+          "stop",
+          "The road looks empty. Can you roll past the octagon?",
+          "No. Stop even on an empty road."
+        ],
+        [
+          "yield",
+          "How does the triangle change the decision you made at the octagon?",
+          "Stop if needed to yield."
+        ],
+        [
+          "signal-ahead",
+          "Does this yellow diamond tell you which light will be on when you arrive?",
+          "No. It warns of a signal, regardless of its color."
+        ]
+      ]
+    },
     "minimum": 35,
     "percent": 80,
     "facts": [
@@ -493,7 +967,86 @@
     "manual": "Pennsylvania Driver's Manual (PUB 95), online edition",
     "url": "https://www.pa.gov/agencies/dmv/driver-services/pennsylvania-drivers-manual/online-drivers-manual",
     "signs": "Chapter 2: Signs, Signals and Pavement Markings",
-    "signQuiz": "pennsylvaniaSigns",
+    "signPractice": {
+      "pairs": [
+        {
+          "image": "school-crossing",
+          "title": "A school zone with two time cues",
+          "source": "PennDOT · Chapter 2, School Zone Signals",
+          "url": "https://www.pa.gov/agencies/dmv/driver-services/pennsylvania-drivers-manual/online-drivers-manual/signals",
+          "cases": [
+            [
+              "Beyond this warning, yellow lights are flashing on a school-zone speed sign. No children are visible. How fast may you go?",
+              "No more than 15 mph in the active zone.",
+              "The flashing school-zone signal activates the limit. You do not have to see a child first."
+            ],
+            [
+              "The lights are dark, but the sign lists school days from 7 to 9 a.m. It is 8 a.m. on a school day. Is the limit active?",
+              "Yes. Stay at or below 15 mph.",
+              "The posted time period also activates the rule. Look for the hours as well as the lights."
+            ]
+          ]
+        },
+        {
+          "image": "signal-ahead",
+          "title": "Two flashing signals",
+          "source": "PennDOT · Chapter 2, Flashing Signals",
+          "url": "https://www.pa.gov/agencies/dmv/driver-services/pennsylvania-drivers-manual/online-drivers-manual/signals",
+          "cases": [
+            [
+              "The traffic light ahead is flashing a circular yellow. Must you treat it as a stop sign?",
+              "Slow down, check the intersection and proceed cautiously if clear.",
+              "The yellow diamond only announces the signal. The flashing yellow light calls for caution."
+            ],
+            [
+              "At the next intersection the light flashes red. The street looks empty. What changes?",
+              "Make a complete stop and check for traffic before proceeding.",
+              "Flashing red requires a stop even without a waiting vehicle."
+            ]
+          ]
+        },
+        {
+          "image": "railroad",
+          "title": "A queue beyond the rails",
+          "source": "PennDOT · Chapter 2, Railroad Crossing Signals",
+          "url": "https://www.pa.gov/agencies/dmv/driver-services/pennsylvania-drivers-manual/online-drivers-manual/signals",
+          "cases": [
+            [
+              "The crossing lights are off, but the queue beyond the rails leaves room for only half your car. Can you follow the next vehicle?",
+              "Wait before the tracks until your whole car fits beyond them.",
+              "Check the exit space separately from the train warnings."
+            ],
+            [
+              "Traffic clears, but a flagger signals that a train is coming. There is no gate. Can you cross?",
+              "Stop and wait for the warning to end and the tracks to clear.",
+              "A flagger can give the train warning even without automatic barriers."
+            ]
+          ]
+        }
+      ],
+      "checks": [
+        [
+          "deer-crossing",
+          "One animal has already crossed. Where should you keep looking?",
+          "Along both edges of the road."
+        ],
+        [
+          "winding-road",
+          "Is it wise to accelerate after just the first curve?",
+          "No. Prepare for the next curve."
+        ],
+        [
+          "no-passing",
+          "The vehicle ahead is slow. What does this rectangle prohibit?",
+          "Passing the vehicle ahead."
+        ],
+        [
+          "roundabout",
+          "Which way does traffic circulate around the island ahead?",
+          "Counterclockwise."
+        ]
+      ]
+    },
     "score": [
       18,
       15,
@@ -582,7 +1135,86 @@
     "manual": "What Every Driver Must Know (SOS-133), November 2026 edition",
     "url": "https://www.michigan.gov/sos/Resources/Forms/what-every-driver-must-know",
     "signs": "Part 2: Learn the rules of the road",
-    "signQuiz": "roadSignsCore",
+    "signPractice": {
+      "pairs": [
+        {
+          "image": "merge",
+          "title": "Both sides of a freeway merge",
+          "source": "Michigan State Police · Right-of-Way, Freeway merging",
+          "url": "https://www.michigan.gov/msp/services/safetytips/traffic-laws-faqs",
+          "cases": [
+            [
+              "You are entering from the ramp. A freeway vehicle is too close for you to enter safely. Does your turn signal give you the gap?",
+              "No. Adjust your speed and yield to freeway traffic.",
+              "The merge warning identifies two paths coming together. The entering driver must find a safe opening."
+            ],
+            [
+              "Now you are the freeway driver. Can you speed up deliberately to close a gap and block the entering car?",
+              "No. Do not deliberately block the merge.",
+              "Having priority does not permit changing speed to keep the ramp driver out."
+            ]
+          ]
+        },
+        {
+          "image": "signal-ahead",
+          "title": "When an intersection loses power",
+          "source": "Michigan State Police · Right-of-Way, Dark traffic signals",
+          "url": "https://www.michigan.gov/msp/services/safetytips/traffic-laws-faqs",
+          "cases": [
+            [
+              "The light ahead has lost power. No officer, sign or temporary signal directs traffic. What replaces the dark signal?",
+              "Treat the intersection as a four-way stop.",
+              "Stop completely and check for conflicting traffic before proceeding."
+            ],
+            [
+              "An officer arrives and directs your lane to wait while another lane moves. Can you go because you stopped first?",
+              "Wait for the officer’s direction.",
+              "The four-way fallback applies when no other control or officer is directing the intersection."
+            ]
+          ]
+        },
+        {
+          "image": "two-way-traffic",
+          "title": "A shared center turn lane",
+          "source": "Michigan State Police · Lane Use",
+          "url": "https://www.michigan.gov/msp/services/safetytips/traffic-laws-faqs",
+          "cases": [
+            [
+              "On this two-way road a marked center left-turn lane serves both directions. How far can you use it to prepare for a left turn?",
+              "Use only a reasonable distance to prepare for the turn.",
+              "Michigan describes the distance by the maneuver. The shared lane is for preparing to turn left."
+            ],
+            [
+              "You are pulling out of a driveway. Can you use that same center lane to build speed and merge into through traffic?",
+              "No. Wait for a safe opening to enter the appropriate lane.",
+              "Using the shared lane as an acceleration lane conflicts with drivers preparing left turns."
+            ]
+          ]
+        }
+      ],
+      "checks": [
+        [
+          "keep-right",
+          "A raised island splits the pavement. Which side should your vehicle take?",
+          "Pass on the right."
+        ],
+        [
+          "no-u-turn",
+          "Is this opening available for reversing direction?",
+          "No. Find a legal turn elsewhere."
+        ],
+        [
+          "slippery",
+          "On a wet ramp, should you make sudden steering corrections?",
+          "No. Steer smoothly."
+        ],
+        [
+          "deer-crossing",
+          "A deer disappears into trees near dusk. Has the warning ended?",
+          "No. Watch for more deer."
+        ]
+      ]
+    },
     "facts": [
       [
         "Teen course passing grade",
