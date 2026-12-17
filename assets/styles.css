@@ -6730,9 +6730,11 @@ button:disabled {
 }
 .state-guide .state-sign-pair img { grid-row: span 2; }
 .state-guide .state-sign-pair h3 { margin: 0; align-self: center; }
+.state-guide .state-sign-pair > div { grid-column: 2; }
 @media (max-width: 600px) {
   .state-guide .state-sign-pair { grid-template-columns: 72px minmax(0, 1fr); padding: 12px; gap: 8px; }
   .state-guide .state-sign-pair img { grid-row: auto; align-self: center; }
+  .state-guide .state-sign-pair > p,
   .state-guide .state-sign-pair > div { grid-column: 1 / -1; }
 }
 .sheet-lesson, .review-lesson {
