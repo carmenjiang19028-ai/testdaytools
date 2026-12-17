@@ -810,6 +810,8 @@ test("retired local rounds cannot replace a live drill or erase stored history",
       localStorage.setItem("tdt-dmv-mastery:v1", JSON.stringify({ items: { old: { ...old, dueAt: 1 } } }));
     });
     await page.goto(origin + "/dmv-practice.html");
+    assert.doesNotMatch(await page.locator("main").innerText(), /Old exam|Full Mock Exam|mixed practice/i);
+    await page.getByRole("link", { name: "My study path", exact: true }).click();
     assert.equal(await page.locator("[data-journey-recent]").isVisible(), false);
     assert.equal(await page.locator("[data-journey-review]").isVisible(), false);
     assert.doesNotMatch(await page.locator("main").innerText(), /Old exam|Full Mock Exam|mixed practice/i);
@@ -820,3 +822,103 @@ test("retired local rounds cannot replace a live drill or erase stored history",
     await page.waitForURL(origin + "/texas-dmv-road-signs-practice.html#practice");
   } finally { await context.close(); }
 });
+
+for (const width of [320, 1280]) {
+  test(width + "px: distinct study destinations and private learning events", async () => {
+    const context = await checkoutContext(width);
+    try {
+      const page = await context.newPage();
+      page.setDefaultTimeout(5500);
+      const events = [];
+      await page.exposeFunction("captureStudy", (name, params) => events.push({ name, params }));
+      await page.addInitScript(() => {
+        window.dataLayer = { push([type, name, params]) {
+          if (type === "event") window.captureStudy(name, params);
+        } };
+      });
+      const count = name => events.filter(e => e.name === name).length;
+      await page.goto(origin);
+      assert.equal(await page.locator("[data-dmv-journey]").count(), 1);
+      assert.equal(await page.locator("[data-recent-practice]").isVisible(), false);
+      await page.locator("#state-paths a").last().click();
+      assert.equal(await page.locator("[data-dmv-journey]").count(), 0);
+      assert.equal(await page.locator("[data-state-card]").count(), 8);
+      await page.locator("[data-state-filter]").fill("Texas");
+      await page.locator("[data-state-card]:visible").getByText("Permit practice", { exact: true }).click();
+      await page.locator('a[href="#sign-check"]').first().click();
+      assert.equal(new URL(page.url()).hash, "#sign-check");
+      assert.equal(count("state_answer_revealed"), 0);
+      const summary = page.locator("[data-guide-question=sign] summary").first();
+      for (let i = 0; i < 3; i++) await summary.click();
+      await page.locator("[data-guide-question=state] summary").first().press("Enter");
+      await page.waitForFunction(() => JSON.parse(sessionStorage.getItem("tdt-value-path:v1"))?.actions.length >= 2);
+      await page.goto(planPage + "?state=texas&days=7");
+      assert.equal(count("state_answer_revealed"), 2);
+      assert.equal(count("study_plan_adjusted"), 0);
+      assert.equal(count("study_second_tool_used"), 0);
+      await page.locator("[data-study-days]").selectOption("14");
+      await page.locator("[data-study-weak]").selectOption("documents");
+      await page.goto(logPage + "?state=texas");
+      assert.equal(count("study_plan_adjusted"), 2);
+      assert.equal(count("study_second_tool_used"), 1);
+      const second = events.find(e => e.name === "study_second_tool_used").params;
+      assert.equal(second.first_tool, "state_guide");
+      assert.equal(second.second_tool, "study_plan");
+      await page.locator("[data-mistake-prompt]").fill("private-note-123");
+      await page.locator("[data-mistake-fix]").fill("private-fix-456");
+      await page.locator("[data-mistake-form] button[type=submit]").click();
+      await page.goto(signPage + "?mode=road-signs-starter#practice");
+      assert.equal(count("mistake_note_saved"), 1);
+      await answerSign(page, false);
+      await page.locator(activeQuestion).getByText("Mistake log", { exact: true }).click();
+      await page.locator(reviewPanel).getByRole("link", { name: /Retry 1 question/ }).click();
+      await page.locator(activeQuiz + "[data-quiz-ready]").waitFor();
+      assert.equal(count("sign_review_started"), 0);
+      await answerSign(page, true);
+      await page.goto(origin + "/dmv-permit-test-question-of-the-day.html");
+      assert.equal(count("sign_review_started"), 1);
+      assert.equal(events.find(e => e.name === "sign_review_started").params.source_section, "mistake_log");
+      await page.locator("[data-daily-choice]:visible").first().click();
+      await page.goto(origin + "/road-sign-learning-loop.html");
+      assert.equal(count("daily_question_checked"), 1);
+      const lesson = page.locator("details.contrast-transfer summary:visible").first();
+      await lesson.click();
+      await lesson.click();
+      await lesson.click();
+      await page.locator('[data-loop-option="0"]').click();
+      assert.equal(count("lesson_question_checked"), 0);
+      await page.locator("[data-loop-next]").click();
+      await page.reload();
+      assert.equal(count("lesson_question_checked"), 1);
+      assert.equal(count("lesson_answer_revealed"), 1);
+      assert.equal(count("study_second_tool_used"), 1);
+      assert.doesNotMatch(JSON.stringify(events), /private-note-123|private-fix-456/);
+    } finally { await context.close(); }
+  });
+}
+
+for (const width of [375, 1280]) {
+  test(width + "px: hub state selection and home resume preserve the unfinished round", async () => {
+    const context = await checkoutContext(width);
+    try {
+      const page = await context.newPage();
+      page.setDefaultTimeout(5000);
+      await page.goto(origin + "/dmv-practice.html");
+      await page.locator("[data-workbench-state]").selectOption("New York");
+      await page.getByRole("link", { name: "My study path", exact: true }).click();
+      await page.locator("[data-journey-state]:enabled").waitFor();
+      assert.equal(await page.locator("[data-journey-state]").inputValue(), "new-york");
+      await page.locator(".home-hero .lede a").first().click();
+      await page.locator(activeQuiz + "[data-quiz-ready]").waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("state"), "new-york");
+      assert.match(await page.locator(activeQuiz + " [data-quiz-position]").innerText(), /1 of 10/);
+      await answerSign(page, true);
+      await page.goto(origin);
+      await page.locator("[data-recent-practice-link]").click();
+      assert.equal(new URL(page.url()).searchParams.get("resume"), "1");
+      assert.equal(new URL(page.url()).searchParams.get("state"), "new-york");
+      await page.locator(activeQuiz + "[data-quiz-ready]").waitFor();
+      assert.equal(await page.locator(activeQuiz + " .question .is-correct").count(), 1);
+    } finally { await context.close(); }
+  });
+}

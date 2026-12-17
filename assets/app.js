@@ -15,7 +15,17 @@ function analyticsPathFromHref(href) {
 
 const VALUE_PATH_STORAGE_KEY = "tdt-value-path:v1";
 const VALUE_PATH_TIMEOUT_MS = 30 * 60 * 1000;
+// A review round is still the picture quiz. A reveal is not a scored answer.
+const LEARNING_TOOLS = new Map([
+  ["mistake_note_saved", "mistake_log"],
+  ["study_plan_adjusted", "study_plan"],
+  ["state_answer_revealed", "state_guide"],
+  ["lesson_answer_revealed", "sign_lesson"],
+  ["lesson_question_checked", "sign_lesson"],
+  ["daily_question_checked", "daily_question"],
+]);
 const VALUE_PATH_EVENTS = new Set([
+  ...LEARNING_TOOLS.keys(),
   "quiz_start",
   "resource_download",
   "resource_print",
@@ -36,7 +46,7 @@ let pendingValueAction = null;
 
 function meaningfulToolUse(eventName, params) {
   const pagePath = params.page_path || window.location.pathname || "/";
-  let tool = "";
+  let tool = LEARNING_TOOLS.get(eventName) || "";
   if (eventName === "quiz_start") tool = "picture_quiz";
   if (eventName === "flashcard_mark") tool = "sign_flashcards";
   if (eventName === "dmv_score_checked") tool = "passing_score_calculator";
@@ -136,6 +146,7 @@ function flushValuePathAction() {
       target_path: second.pagePath,
       section: first.tool,
       target: first.pagePath,
+      measurement_version: "learning_v2",
       activity_window: "browser_tab_30min",
       transport_type: "beacon",
     });
@@ -162,6 +173,35 @@ function trackToolEvent(eventName, params = {}) {
 
   window.gtag("event", eventName, safeParams);
   queueValuePathAction(eventName, safeParams);
+}
+
+function initLearningReveals() {
+  document.querySelectorAll("details[data-guide-question], details.contrast-transfer").forEach(item => {
+    const summary = item.querySelector("summary");
+    const onOpen = event => {
+      if (!event.isTrusted || item.open) return;
+      // Wait for the native summary action. Ignore automatic expansion and repeat visits.
+      window.setTimeout(() => {
+        if (!item.open) return;
+        summary.removeEventListener("click", onOpen);
+        if (item.dataset.guideQuestion) {
+          trackToolEvent("state_answer_revealed", { section: item.dataset.guideQuestion });
+        } else {
+          trackToolEvent("lesson_answer_revealed");
+        }
+      }, 0);
+    };
+    summary?.addEventListener("click", onOpen);
+  });
+}
+
+function reviewSource() {
+  if (!document.referrer) return "unknown";
+  const from = new URL(document.referrer);
+  if (from.origin !== location.origin) return "unknown";
+  if (from.pathname === "/dmv-permit-test-mistake-log.html") return "mistake_log";
+  if (from.pathname === "/dmv-permit-test-study-plan.html") return "study_plan";
+  return "other";
 }
 
 function initScoreEntryTracking() {
@@ -2035,6 +2075,9 @@ function initQuizzes() {
           if (answered.has(index)) return;
           if (!quizStartedTracked) {
             quizStartedTracked = true;
+            if (signRound && ["saved", "due"].includes(filterSelect?.value)) {
+              trackToolEvent("sign_review_started", { focus: filterSelect.value, source_section: reviewSource() });
+            }
             trackToolEvent("quiz_start", {
               tool: quizLabel,
               mode: quiz.dataset.modeId || "default",
@@ -2854,12 +2897,13 @@ function initRecentPracticeCards() {
       new URL(original.href, window.location.href).searchParams.get("focus");
     const newest = () => [original, ...INDEPENDENT_DMV_FOCUSES.map((focus) =>
       readRecentPractice(recentPracticeStorageKey(focus)))]
-      .filter(recentPracticeHref)
+      .filter(item => item?.draft && recentPracticeHref(item))
       .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0];
     const progress = original?.draft && hrefFocus !== "" && !INDEPENDENT_DMV_FOCUSES.includes(hrefFocus)
       ? original : newest();
     const href = recentPracticeHref(progress);
-    if (!href) return;
+    if (!href || !progress.draft) return;
+    card.hidden = false;
 
     const answered = Number(progress.answered) || 0;
     const total = Number(progress.total) || 0;
@@ -2871,7 +2915,7 @@ function initRecentPracticeCards() {
       const counts = total
         ? `${answered} of ${total} answered · ${correct} correct · ${missed} missed`
         : `${correct} correct · ${missed} missed`;
-      meta.textContent = progress.draft ? `${counts} · Saved in this browser` : `Last result: ${counts}`;
+      meta.textContent = `${counts} · Saved in this browser`;
     }
     if (link) {
       const destination = new URL(href, location.href);
@@ -2879,7 +2923,7 @@ function initRecentPracticeCards() {
         destination.searchParams.set("state", progress.state);
       }
       setPlanDestination(link, destination.href);
-      link.textContent = progress.draft ? "Resume unfinished round" : "Open practice set";
+      link.textContent = "Resume unfinished round";
     }
   });
 }
@@ -3181,6 +3225,7 @@ function initDmvDailyQuestions() {
         button.addEventListener("click", () => {
           if (card.dataset.answered === "true") return;
           card.dataset.answered = "true";
+          trackToolEvent("daily_question_checked");
           const answer = Number(card.dataset.answer);
           const choice = Number(button.dataset.dailyChoice);
           const correct = answer === choice;
@@ -3641,6 +3686,7 @@ function initDmvMistakeLogs() {
       if (promptInput) promptInput.value = "";
       if (fixInput) fixInput.value = "";
       save();
+      if (storageAvailable) trackToolEvent("mistake_note_saved");
       render();
     });
 
@@ -3934,7 +3980,10 @@ function initDmvStudyPlanners() {
       });
       render();
     });
-    [daysSelect, weakSelect].forEach((input) => input?.addEventListener("change", render));
+    [daysSelect, weakSelect].forEach(input => input?.addEventListener("change", () => {
+      render();
+      trackToolEvent("study_plan_adjusted", { section: input === daysSelect ? "days" : "focus" });
+    }));
     render();
   });
 }
@@ -5828,6 +5877,7 @@ initRecentPracticeCards();
 initDmvJourneyDashboards();
 initDmvRequirementsFinders();
 initDmvScoreCalculators();
+initLearningReveals();
 initScoreEntryTracking();
 initDmvChecklists();
 initSatReviewRecords();

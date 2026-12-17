@@ -55,6 +55,7 @@ function loadApp({ session = storage(), local = storage(), pathname = "/sat-scor
   if (analytics) window.gtag = (...args) => events.push(args);
   const context = vm.createContext({
     window,
+    location: window.location,
     localStorage: local,
     URL,
     URLSearchParams,

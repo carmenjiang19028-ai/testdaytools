@@ -12,6 +12,7 @@ class Page(HTMLParser):
     def __init__(self, text):
         super().__init__()
         self.links = []
+        self.routes = []
         self.ids = set()
         self.title = []
         self.h1 = []
@@ -26,6 +27,8 @@ class Page(HTMLParser):
         attrs = dict(attrs)
         if tag == "a" and attrs.get("href"):
             self.links.append(attrs["href"])
+            if "data-route-fragment" in attrs:
+                self.routes.append((attrs["href"], attrs["data-route-fragment"]))
         if attrs.get("id"):
             self.ids.add(attrs["id"])
         if tag in {"title", "h1"}:
@@ -58,10 +61,14 @@ class DMVContentRelease(unittest.TestCase):
             if p.stem not in build.UNPUBLISHED_SNAPSHOTS and p.stem not in build.MERGED_SLUGS
         }
         self.assertEqual(urls, {build.url_for("/" if p.name == "index.html" else "/" + p.name) for p in files})
+        pages = {path.name: Page(path.read_text()) for path in files}
         for path in files:
             with self.subTest(path=path.name):
                 text = path.read_text()
-                page = Page(text)
+                page = pages[path.name]
+                for href, fragment in page.routes:
+                    target = urlsplit(href).path.strip("/") or "index.html"
+                    self.assertIn(fragment, pages[target].ids, (href, fragment))
                 self.assertTrue(page.indexable)
                 self.assertEqual(page.canonical, build.url_for("/" if path.name == "index.html" else "/" + path.name))
                 self.assertNotRegex(text, "fan-made|College Board")

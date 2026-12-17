@@ -78,6 +78,15 @@ for slug, guide in STATE_GUIDES.items():
         "and illustrated road signs."
     )
     tool["lastUpdated"] = "December 13, 2026"
+TOOL_BY_SLUG["texas-dmv-road-signs-practice"].update(
+    title="Texas Traffic Signs and Meanings for DPS Permit Practice",
+    description="Study Texas road signs in context. Compare freeway ramps, roundabouts and rail crossings, then check your decisions against the Texas handbook.",
+    lastUpdated="December 15, 2026",
+)
+TOOL_BY_SLUG["new-york-dmv-road-signs-practice"].update(
+    description="Practice 10 New York permit sign scenarios and 10 local rules questions. Check the separate road sign requirement and review each answer with sources.",
+    lastUpdated="December 15, 2026",
+)
 HUBS = [hub for hub in DATA.get("hubs", []) if hub["slug"] not in ARCHIVED_SLUGS]
 DMV_REQUIREMENTS_SLUG = "dmv-permit-test-requirements-by-state"
 DMV_REQUIREMENTS_PAGE = {
@@ -92,9 +101,9 @@ DMV_SCORE_SLUG = "dmv-permit-test-passing-score-calculator"
 DMV_SCORE_PAGE = {
     "slug": DMV_SCORE_SLUG,
     "category": "DMV",
-    "title": "How Many Questions Can You Miss on the Permit Test? (By State)",
-    "description": "See permit test question counts, passing scores, and how many you can miss by state, with official sources and a practice score calculator.",
-    "lastUpdated": "November 24, 2026",
+    "title": "How Many Can You Miss on the Permit Test? By State",
+    "description": "Check how many questions you can get wrong by state. See the passing score, separate sign rules and official sources, or calculate your own practice result.",
+    "lastUpdated": "December 15, 2026",
 }
 TOOL_BY_SLUG[DMV_SCORE_SLUG] = DMV_SCORE_PAGE
 MERGED_SLUGS[DMV_REQUIREMENTS_SLUG] = DMV_SCORE_SLUG
@@ -134,7 +143,7 @@ DMV_STUDY_PLAN_PAGE = {
     "category": "DMV",
     "title": "DMV Permit Test Study Plan",
     "description": "Build a DMV permit test study plan by state, timeline, and weak area with practice, road-sign, checklist, and official-source links.",
-    "lastUpdated": "November 23, 2026",
+    "lastUpdated": "December 15, 2026",
 }
 TOOL_BY_SLUG[DMV_STUDY_PLAN_SLUG] = DMV_STUDY_PLAN_PAGE
 DMV_DAILY_SLUG = "dmv-permit-test-question-of-the-day"
@@ -143,7 +152,7 @@ DMV_DAILY_PAGE = {
     "category": "DMV",
     "title": "DMV Permit Test Question of the Day",
     "description": "Answer a free daily DMV permit test question with state filters, instant explanation, road-sign images, and links to picture drills and official sources.",
-    "lastUpdated": "November 24, 2026",
+    "lastUpdated": "December 13, 2026",
 }
 TOOL_BY_SLUG[DMV_DAILY_SLUG] = DMV_DAILY_PAGE
 DMV_MISTAKE_LOG_SLUG = "dmv-permit-test-mistake-log"
@@ -152,7 +161,7 @@ DMV_MISTAKE_LOG_PAGE = {
     "category": "DMV",
     "title": "DMV Permit Test Mistake Log",
     "description": "Save missed DMV permit-test questions by state and weak area, then turn them into a focused road-sign, rules, score, or checklist review path.",
-    "lastUpdated": "November 23, 2026",
+    "lastUpdated": "December 13, 2026",
 }
 TOOL_BY_SLUG[DMV_MISTAKE_LOG_SLUG] = DMV_MISTAKE_LOG_PAGE
 
@@ -1857,16 +1866,7 @@ def render_home_practice_panel():
         selected = " selected" if route == default_state else ""
         state_options.append(f'<option value="{label}" {attributes}{selected}>{label}</option>')
     state_options = "".join(state_options)
-    stats = render_dmv_stats()
-    return f"""<aside class="practice-workbench" data-practice-workbench aria-label="DMV practice workspace">
-  <div class="workbench-head">
-    <div>
-      <span>Practice workspace</span>
-      <strong>Start in 30 seconds</strong>
-    </div>
-    <a href="dmv-practice.html">All tools</a>
-  </div>
-  {render_mini_sign_drill()}
+    return f"""<aside class="practice-workbench" data-practice-workbench aria-label="Find state resources">
   <div class="workbench-router">
     <label for="workbench-state">Choose state</label>
     <select id="workbench-state" data-workbench-state disabled>{state_options}</select>
@@ -1883,35 +1883,22 @@ def render_home_practice_panel():
       <a href="{esc(default_state["checklist-url"])}" data-workbench-checklist>{esc(default_state["checklist-label"])}</a>
     </div>
   </div>
-  <div class="workbench-mode-links">
-    <a href="dmv-permit-test-question-of-the-day.html"><span>Daily</span><strong>One question</strong></a>
-    <a href="dmv-permit-test-mistake-log.html"><span>Mistakes</span><strong>Save weak areas</strong></a>
-    <a href="road-signs-practice-test.html?mode=road-signs-core#practice"><span>Road signs</span><strong>40 image questions</strong></a>
-    <a href="dmv-road-sign-flashcards.html"><span>Flashcards</span><strong>Visual sign deck</strong></a>
-    <a href="dmv-permit-test-study-plan.html"><span>Study plan</span><strong>3 to 21 days</strong></a>
-    <a href="regulatory-traffic-signs-practice-test.html"><span>Regulatory</span><strong>16 rule signs</strong></a>
-    <a href="road-sign-shapes-and-colors-finder.html"><span>Shapes</span><strong>Colors and meanings</strong></a>
-    <a href="dmv-permit-test-requirements-by-state.html"><span>Requirements</span><strong>Format and pass rule</strong></a>
-    <a href="florida-dmv-road-signs-practice.html#sign-check"><span>Florida</span><strong>Sign self-check</strong></a>
-    <a href="florida-class-e-knowledge-exam-tlsae.html"><span>Florida</span><strong>Class E map</strong></a>
-    <a href="florida-dmv-permit-documents-checklist.html"><span>Florida</span><strong>Permit docs</strong></a>
-    <a href="dmv-test-day-checklist.html"><span>Checklist</span><strong>Final ready path</strong></a>
-  </div>
-  <div class="workbench-return" data-recent-practice>
+</aside>"""
+
+
+def render_recent_practice():
+    return """<div class="workbench-return" data-recent-practice hidden>
     <div>
       <span>Recent practice</span>
-      <strong data-recent-practice-title>No saved progress on this device yet</strong>
+      <strong data-recent-practice-title></strong>
       <p data-recent-practice-meta>Your most recent unfinished DMV round is saved only in this browser.</p>
     </div>
     <a href="road-signs-practice-test.html#practice" data-recent-practice-link>Start road signs</a>
   </div>
-  <div class="hero-stat-strip">{stats}</div>
-</aside>"""
+"""
 
 
 def render_home_road_sign_panel():
-    signs = STATE_GUIDES["florida-dmv-road-signs-practice"]["signPractice"]
-    sign_count = sum(len(pair["cases"]) for pair in signs["pairs"]) + len(signs["checks"])
     links = [
         (
             "Pic",
@@ -1921,13 +1908,6 @@ def render_home_road_sign_panel():
             str(core_picture_count()),
         ),
         (
-            "FL",
-            "Florida sign self-check",
-            "Explain the driver’s action in each situation",
-            "florida-dmv-road-signs-practice.html#sign-check",
-            str(sign_count),
-        ),
-        (
             "Cards",
             "Road sign flashcards",
             "Memorize signs before a full quiz",
@@ -1935,27 +1915,14 @@ def render_home_road_sign_panel():
             "",
         ),
         (
-            "Shapes",
-            "Shapes and colors finder",
-            "Find signs by shape, color, and symbols",
-            "road-sign-shapes-and-colors-finder.html",
+            "Daily",
+            "Question of the day",
+            "Try one scenario with feedback",
+            "dmv-permit-test-question-of-the-day.html",
             "",
-        ),
-        (
-            "Rules",
-            "Regulatory traffic signs",
-            "Drill stop, yield, wrong way, one way, and speed signs",
-            "regulatory-traffic-signs-practice-test.html",
-            "",
-        ),
-        (
-            "Score",
-            "40 of 50 pass score",
-            "Track the Florida Class E readiness target",
-            "dmv-permit-test-passing-score-calculator.html?state=florida#score-calculator",
-            "40/50",
         ),
     ]
+
     def render_pocket_tool_row(label, title, text, href, badge):
         badge_html = f'\n  <b>{esc(badge)}</b>' if badge else ""
         return f"""<a class="pocket-tool-row" href="{esc(href)}">
@@ -1965,14 +1932,6 @@ def render_home_road_sign_panel():
     link_cards = "".join(
         render_pocket_tool_row(label, title, text, href, badge)
         for label, title, text, href, badge in links
-    )
-    stats = "".join(
-        f'<div><strong>{esc(value)}</strong><span>{esc(label)}</span></div>'
-        for value, label in [
-            ("40", "picture questions"),
-            ("10", "question starter"),
-            ("40/50", "Class E pass rule"),
-        ]
     )
     return f"""<aside class="practice-workbench road-sign-hub-panel pocket-diagnostic" aria-label="DMV road signs hub">
   <div class="workbench-head">
@@ -1984,7 +1943,6 @@ def render_home_road_sign_panel():
   </div>
   {render_mini_sign_drill()}
   <div class="pocket-tool-list" aria-label="Fast road sign tools">{link_cards}</div>
-  <div class="hero-stat-strip">{stats}</div>
 </aside>"""
 
 
@@ -2003,18 +1961,16 @@ def render_home_pocket_tabs():
     return f'<nav class="pocket-tabs" aria-label="Fast DMV tool shortcuts">{"".join(items)}</nav>'
 
 
-def render_home_state_preview():
-    return """<section class="home-state-preview" id="state-paths-preview">
-  <div>
-    <h2>Find your state's permit resources</h2>
-    <p>The picture quiz covers signs used across the U.S. Use your state guide for local rules, the official exam format, and test-day requirements.</p>
-  </div>
-  <div class="home-state-preview-actions">
-    <a href="#state-paths">Choose your state</a>
-    <a href="road-signs-practice-test.html?mode=road-signs-core#practice">Road signs with pictures</a>
-    <a href="dmv-test-day-checklist.html#dmv-checklist" data-home-state-shortcut>Checklist</a>
-    <a href="dmv-permit-test-requirements-by-state.html">Official rules</a>
-  </div>
+def render_home_state_links():
+    links = "".join(
+        f'<article data-state-card data-state-name="{esc(guide["state"])}">'
+        f'<strong>{esc(guide["state"])}</strong><a href="{esc(slug)}.html">Permit practice</a></article>'
+        for slug, guide in STATE_GUIDES.items()
+    )
+    return f"""<section class="content-section" id="state-paths">
+  <h2>Practice local rules</h2>
+  <div class="home-state-links">{links}</div>
+  <p><a href="dmv-practice.html">Browse all tools and official state handbooks</a></p>
 </section>"""
 
 
@@ -4001,19 +3957,9 @@ def render_dmv_launcher(heading="Choose a DMV practice path"):
         state = {"label": guide["state"], "href": f'{guide["slug"]}.html',
                  "title": f'{guide["state"]} permit practice', "text": guide["rules"][0][1]}
         checklist_state = find_dmv_state_by_label(state["label"])
-        permit_href = state.get("permitHref", state["href"])
-        sign_href = ""
-        checklist_href = state.get("checklistHref") or (checklist_href_for_state(checklist_state) if checklist_state else "")
-        guide_lesson = state.get("guideLesson")
-        action_items = []
-        if permit_href:
-            action_items.append(("Permit practice", permit_href))
-        if sign_href:
-            action_items.append(("State guide" if guide_lesson else "Road signs", sign_href))
-            if guide_lesson:
-                action_items.append((guide_lesson["label"], f'{sign_href}#{guide_lesson["fragment"]}'))
-        if checklist_href:
-            action_items.append(("Checklist", checklist_href))
+        action_items = [("Permit practice", state["href"]), ("Sign self-check", state["href"] + "#sign-check")]
+        if checklist_state:
+            action_items.append(("Checklist", checklist_href_for_state(checklist_state)))
         actions = "".join(
             f'<a href="{esc(href)}">{esc(label)}</a>'
             for label, href in action_items
@@ -4041,7 +3987,7 @@ def render_dmv_launcher(heading="Choose a DMV practice path"):
   <div class="state-filter">
     <label for="state-filter-input">Find your state</label>
     <input id="state-filter-input" type="search" placeholder="Type California, Texas, Florida..." data-state-filter>
-    <a href="dmv-practice.html">View all DMV tools</a>
+    <a href="#permit-tests">View permit tools</a>
   </div>
   <div class="state-grid">{state_cards_html}</div>
   <p class="state-filter-empty" data-state-empty hidden>No matching state yet. Try a listed state name or open the road-sign tools below.</p>
@@ -4080,6 +4026,7 @@ def render_dmv_journey_dashboard():
       <small>No account. Your progress stays in this browser.</small>
     </label>
   </div>
+  {render_recent_practice()}
   <div class="journey-overview">
     <div class="journey-priority">
       <span data-journey-kicker>Start here today</span>
@@ -4147,106 +4094,6 @@ def render_dmv_source_matrix():
       <tbody>{"".join(rows)}</tbody>
     </table>
   </div>
-</section>"""
-
-
-def render_home_tool_roles():
-    cards = [
-        (
-            "Florida signs",
-            "Florida sign self-check",
-            "Decide who goes first, where to stop and how road conditions affect speed.",
-            "florida-dmv-road-signs-practice.html#sign-check",
-        ),
-        (
-            "Regulatory signs",
-            "Use for rule signs across states",
-            "Choose this when the weak area is the driver action: stop, yield, do not enter, follow one way, obey speed, or avoid a prohibited turn.",
-            "regulatory-traffic-signs-practice-test.html",
-        ),
-        (
-            "Road signs pictures",
-            "Use for broad visual practice",
-            "Take the 40-question image quiz when you need a mixed road-sign round before choosing a focused weak-area drill.",
-            "road-signs-practice-test.html?mode=road-signs-core#practice",
-        ),
-        (
-            "Flashcards",
-            "Use before the quiz when recognition is slow",
-            "Flip cards until the sign family is fast, then move into the picture practice test for answer-choice pressure.",
-            "dmv-road-sign-flashcards.html",
-        ),
-        (
-            "Shapes and colors",
-            "Use when only the visual clue stuck",
-            "Search yellow diamond, red regulatory, brown guide, octagon, pennant, rectangle, or lane-control clues.",
-            "road-sign-shapes-and-colors-finder.html",
-        ),
-        (
-            "Florida permit",
-            "Florida rules self-check",
-            "Check learner restrictions, school bus stops and when to use headlights.",
-            "florida-dmv-road-signs-practice.html#practice",
-        ),
-    ]
-    items = "".join(
-        f'<a class="hub-action" href="{esc(href)}"><span>{esc(label)}</span><strong>{esc(title)}</strong><p>{esc(text)}</p></a>'
-        for label, title, text, href in cards
-    )
-    return f"""<section class="hub-primary home-tool-roles">
-  <h2>Choose the right DMV road-sign tool</h2>
-  <p class="section-intro">Use picture practice to see what you miss, then choose your state for exam rules and test-day requirements.</p>
-  <div class="hub-action-grid">{items}</div>
-</section>"""
-
-
-def render_florida_dmv_cluster():
-    cards = [
-        (
-            "Florida permit",
-            "Florida rules self-check",
-            "Check learner restrictions, school bus stops and when to use headlights.",
-            "florida-dmv-road-signs-practice.html#practice",
-        ),
-        (
-            "Class E vs TLSAE",
-            "Separate course, exam, and permit steps",
-            "Use the confusion map when TLSAE, DETS, the Class E Knowledge Exam, and learner permit issuance feel like one task.",
-            "florida-class-e-knowledge-exam-tlsae.html",
-        ),
-        (
-            "Florida signs",
-            "Florida sign self-check",
-            "Decide who goes first, where to stop and how road conditions affect speed.",
-            "florida-dmv-road-signs-practice.html#sign-check",
-        ),
-        (
-            "Documents",
-            "Florida permit visit checklist",
-            "Check identity, Social Security number, residential address, appointment, fees, and first issuance steps.",
-            "florida-dmv-permit-documents-checklist.html",
-        ),
-        (
-            "Mistakes",
-            "Log the exact weak area",
-            "Track wrong-way entry, one-way direction, right-of-way, crossing, speed, and appointment confusion.",
-            "dmv-permit-test-mistake-log.html",
-        ),
-        (
-            "Requirements",
-            "Confirm the official source",
-            "Compare pass rule, official source, documents, practice, signs, and checklist links.",
-            "dmv-permit-test-requirements-by-state.html#requirements-finder",
-        ),
-    ]
-    items = "".join(
-        f'<a class="hub-action" href="{esc(href)}"><span>{esc(label)}</span><strong>{esc(title)}</strong><p>{esc(text)}</p></a>'
-        for label, title, text, href in cards
-    )
-    return f"""<section class="hub-primary florida-path-cluster" id="florida-dmv-path">
-  <h2>Florida DMV quick path</h2>
-  <p class="section-intro">Use this Florida DMV path to connect practice, road signs, documents, mistakes, and official requirements in one place.</p>
-  <div class="hub-action-grid">{items}</div>
 </section>"""
 
 
@@ -5416,7 +5263,7 @@ def render_dmv_mistake_log_page():
   <div><span>Storage</span><strong>Saved in this browser</strong></div>
   <div><span>Coverage</span><strong>{len(records)} state paths</strong></div>
   <div><span>Use after</span><strong>Practice or daily question</strong></div>
-  <div><span>Updated</span><strong>{esc(SITE["lastUpdated"])}</strong></div>
+  <div><span>Updated</span><strong>{esc(DMV_MISTAKE_LOG_PAGE["lastUpdated"])}</strong></div>
 </section>
 <section class="mistake-log-tool tool-block" id="mistake-log" data-dmv-mistake-log>
   <div class="tool-section-head">
@@ -5632,7 +5479,7 @@ def render_dmv_study_plan_page():
   </div>
   <div class="study-plan-actions" data-dmv-state-details>
     <a href="{esc(default["manualUrl"])}" target="_blank" rel="noopener" data-study-source>Official source</a>
-    <a href="{esc(default["signUrl"])}#practice" data-study-practice>State rules</a>
+    <a href="{esc(default["permitUrl"])}" data-study-practice>State rules</a>
     <a href="{ROAD_SIGN_PICTURE_SLUG}.html#practice" data-study-signs>Road signs</a>
     <a href="{esc(default["checklistUrl"])}" data-study-checklist>Checklist</a>
     <a href="{esc(default["scoreUrl"])}" data-study-score>Passing score</a>
@@ -6071,7 +5918,7 @@ def render_dmv_score_page():
     body = f"""<section class="hero slim-hero">
   <div>
     <h1>{esc(DMV_SCORE_PAGE["title"])}</h1>
-    <p class="lede">Compare official passing rules below. Use the calculator when you know the length of the test you are taking.</p>
+    <p class="lede">Subtract the required correct answers from the total. You can miss 10 in Florida (50 − 40) or 3 in Pennsylvania (18 − 15). Check for separate sign rules below.</p>
   </div>
 </section>
 {render_dmv_score_table()}
@@ -6124,15 +5971,13 @@ def render_dmv_score_page():
 def render_dmv_hub(hub):
     collections = []
     for section in hub.get("sections", []):
-        links = render_tool_links(section.get("links", []))
+        links = render_tool_links(slug for slug in section.get("links", []) if slug not in STATE_GUIDES)
         heading = section["heading"].lower()
+        if "sign" in heading:
+            links += '<a href="road-sign-learning-loop.html"><strong>Road sign contrast lab</strong><span>Compare similar signs and check your decision in a new situation.</span></a>'
         anchor = "permit-tests" if "permit" in heading else "road-signs" if "sign" in heading else ""
         section_id = f' id="{anchor}"' if anchor else ""
         collections.append(f'<section class="hub-section"{section_id}><h2>{esc(section["heading"])}</h2><div class="tool-grid">{links}</div></section>')
-    body_sections = "".join(
-        f'<section class="content-section"><h2>{esc(section["heading"])}</h2><p>{esc(section["text"])}</p></section>'
-        for section in hub.get("body", [])
-    )
     body = f"""<section class="hero hub-hero dmv-hub-hero">
   <div class="home-hero-grid">
     <div>
@@ -6141,55 +5986,30 @@ def render_dmv_hub(hub):
       <p class="lede">{esc(hub["summary"])}</p>
       {render_last_updated(hub.get("lastUpdated"))}
       <div class="hero-actions">
-        <a href="#state-paths">Choose state</a>
-        <a href="dmv-permit-test-question-of-the-day.html">Daily question</a>
-        <a href="dmv-permit-test-mistake-log.html">Mistake log</a>
-        <a href="florida-dmv-road-signs-practice.html#practice">Florida rules</a>
-        <a href="dmv-test-day-checklist.html?state=florida">Florida checklist</a>
-        <a href="florida-class-e-knowledge-exam-tlsae.html">Class E map</a>
-        <a href="florida-dmv-permit-documents-checklist.html">Florida docs</a>
-        <a href="dmv-permit-test-study-plan.html">Study plan</a>
-        <a href="dmv-permit-test-passing-score-calculator.html">Passing score</a>
-        <a href="dmv-permit-test-requirements-by-state.html">Requirements</a>
-        <a href="florida-dmv-road-signs-practice.html#sign-check">Florida signs</a>
+        <a href="#state-paths">State guides</a>
+        <a href="#official-sources">Official handbooks</a>
         <a href="#permit-tests">Permit tools</a>
-        <a href="#official-sources">Official sources</a>
-        <a href="dmv-test-day-checklist.html">Checklist</a>
+        <a href="#road-signs">Road signs</a>
+        <a href="index.html#dmv-journey-title">My study path</a>
       </div>
     </div>
     {render_home_practice_panel()}
   </div>
 </section>
-{render_dmv_journey_dashboard()}
-{render_florida_dmv_cluster()}
-{render_dmv_launcher("Start with your state")}
+{render_dmv_launcher("Browse state guides")}
 {render_dmv_source_matrix()}
 {''.join(collections)}
-{body_sections}
 {render_ad("Future ad")}"""
     return page_shell(hub["title"], hub["description"], f'/{hub["slug"]}.html', body, "hub-page dmv-hub-page")
 
 
 def render_home():
-    cards = []
-    for section in DATA["home"]["sections"]:
-        if section.get("hubSlug"):
-            hub = next((hub for hub in HUBS if hub["slug"] == section["hubSlug"]), None)
-            if hub is None:
-                continue
-            links = (
-                f'<a href="{esc(hub["slug"])}.html"><strong>{esc(hub["title"])}</strong>'
-                f'<span>{esc(hub["description"])}</span></a>'
-            )
-        else:
-            links = render_tool_links(section.get("links", []))
-        cards.append(f'<section class="home-group"><h2>{esc(section["heading"])}</h2><div class="tool-grid">{links}</div></section>')
     body = f"""<section class="hero home-hero dmv-home-hero pocket-home-hero">
   <div class="home-hero-grid">
     <div>
       <p class="eyebrow">DMV-first road sign practice</p>
       <h1>DMV permit test practice and road signs</h1>
-      <p class="lede">Start with road signs by state, then drill regulatory signs, flashcards, shape/color lookup, Florida source checks, and permit-test planning tools.</p>
+      <p class="lede">Try four signs for a warm-up. Start a <a href="road-signs-practice-test.html?mode=road-signs-starter#practice">10-question round</a> to save missed signs for review, or <a href="#dmv-journey-title">continue your study path</a>.</p>
       {render_last_updated(DATA["home"].get("lastUpdated"))}
       {render_home_pocket_tabs()}
       <div class="hero-actions home-quick-links">
@@ -6201,11 +6021,7 @@ def render_home():
   </div>
 </section>
 {render_dmv_journey_dashboard()}
-{render_home_state_preview()}
-{render_dmv_launcher("Choose your state DMV path")}
-{render_home_tool_roles()}
-{render_florida_dmv_cluster()}
-{''.join(cards)}
+{render_home_state_links()}
 {render_ad("Future ad")}
 {render_home_bottom_nav()}"""
     return page_shell(DATA["home"]["title"], DATA["home"]["description"], "/", body, "home-page")
@@ -6278,23 +6094,28 @@ def render_state_guide(guide):
     state_questions = "".join(questions)
     practice = guide["signPractice"]
     pairs, checks = [], []
+    meanings = {item["image"]: item["meaning"] for item in road_sign_image_records()}
     for pair in practice["pairs"]:
         image = pair["image"]
+        cue = f'<p>{esc(meanings[image])}</p>' if state == "Texas" else ""
         art = render_road_sign_image(image, ROAD_SIGN_RECALL_CUES[image])
         start = len(questions)
         for prompt, answer, explanation in pair["cases"]:
             questions.append(question("sign", prompt, answer, explanation, pair["source"], pair["url"]))
         pairs.append(
-            f'<article class="state-sign-question state-sign-pair">{art}<h3>{esc(pair["title"])}</h3>'
+            f'<article class="state-sign-question state-sign-pair">{art}<h3>{esc(pair["title"])}</h3>{cue}'
             f'<div>{"".join(questions[start:])}</div></article>'
         )
 
-    meanings = {item["image"]: item["meaning"] for item in road_sign_image_records()}
     for image, prompt, answer in practice["checks"]:
         art = render_road_sign_image(image, ROAD_SIGN_RECALL_CUES[image])
         check = question("sign", prompt, answer, meanings[image], guide["signs"])
         questions.append(check)
         checks.append(f'<article class="state-sign-question">{art}{check}</article>')
+    shortcut = {
+        "Texas": '<p><a href="#sign-check">Check 10 Texas sign scenarios</a> or <a href="#texas-work-zone-panels">compare work-zone panels</a>.</p>',
+        "New York": '<p><a href="#sign-check">Try 10 permit sign scenarios</a> or <a href="#practice">practice 10 New York rules</a>. Open each answer to check your reasoning.</p>',
+    }.get(state, "")
     next_steps = "".join(
         f'<li><a href="{esc(url)}">{esc(label)}</a></li>'
         for label, url in (guide["next"], *guide.get("links", []))
@@ -6302,7 +6123,7 @@ def render_state_guide(guide):
     body = f"""<section class="hero slim-hero">
   <div>
     <h1>{esc(tool["title"])}</h1>
-    <p class="lede">{esc(score_text)} <a href="{esc(rule_url)}">Check the official rule</a>.</p>
+    <p class="lede">{esc(score_text)} <a href="{esc(rule_url)}">Check the official rule</a>.</p>{shortcut}
   </div>
 </section>
 <section class="content-section" id="official-details" data-guide-state="{esc(state.lower().replace(" ", "-"))}">
@@ -6320,7 +6141,7 @@ def render_state_guide(guide):
   <h2>Practice {esc(state)} rules</h2>
   <p>Say what you would do before opening the answer. If you miss a scenario, review the named section in the handbook before trying the second example.</p>
   {state_questions}
-  <h2 id="sign-check">Road sign self-check</h2>
+  <h2 id="sign-check">{"Texas traffic signs and meanings" if state == "Texas" else "Road sign self-check"}</h2>
   <p>For each sign, decide what you would do in both situations before opening either answer. Which detail changes your decision?</p>
   {"".join(pairs)}
   <h3>Four quick sign checks</h3>

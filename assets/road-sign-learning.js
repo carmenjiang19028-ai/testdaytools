@@ -242,6 +242,7 @@
     if (step.question && !state.answers[step.question.id]) {
       if (selected === null) return;
       state.answers[step.question.id] = { selected, correct: selected === 0 };
+      window.trackToolEvent?.("lesson_question_checked");
       state.exposures[step.question.id] = (state.exposures[step.question.id] || 0) + 1;
       if (render()) focusAnswer();
       return;

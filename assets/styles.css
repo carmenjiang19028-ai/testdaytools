@@ -6747,3 +6747,24 @@ button:disabled {
 @media print {
   .sheet-lesson, .review-lesson { display: none; }
 }
+
+.home-state-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+
+.home-state-links article {
+  display: grid;
+  padding: 12px 16px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.home-state-links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.workbench-return[hidden] { display: none; }
